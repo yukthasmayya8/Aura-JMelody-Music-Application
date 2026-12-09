@@ -1,9 +1,0 @@
-target/
-audio/
-.aura/
-*.class
-.idea/
-*.iml
-dependency-reduced-pom.xml
-screenshots/
-.vscode/

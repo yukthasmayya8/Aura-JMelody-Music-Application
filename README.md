@@ -54,8 +54,7 @@ mvn test
 
 ## Project structure
 
-```
-The whole project is only 5 files:
+The whole project is only 4 files:
 
 ```
 pom.xml                                        build configuration
@@ -66,8 +65,6 @@ src/main/java/aura/AuraPlayerApp.java        entire application:
                                                PlayerView (player screen + demo tracks)
 src/test/java/aura/AuraTests.java            all unit and integration tests
 README.md                                    this file
-.gitignore                                   excludes build output and generated audio
-```
 ```
 
 Built only with Java and JavaFX APIs — no HTML, CSS files, JavaScript, or web frameworks.
