@@ -37,12 +37,6 @@ Happy (purple-blue), Energetic (indigo-violet), Pop (bright), Default (dark navy
 ## Run
 
 ```bat
-run.bat
-```
-
-or directly:
-
-```bat
 mvn javafx:run
 
 :: single runnable jar (JDK still required)
@@ -50,7 +44,8 @@ mvn package
 java -jar target\aura-player.jar
 ```
 
-You can also queue a file at startup: `run.bat "C:\music\song.mp3"`.
+You can also queue a file at startup: `java -jar target\aura-player.jar "C:\music\song.mp3"`,
+or use **Open Audio File…** inside the app.
 
 ## Tests
 
