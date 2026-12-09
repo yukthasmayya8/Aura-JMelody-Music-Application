@@ -90,8 +90,10 @@ public class AuraPlayerApp extends Application {
         }
 
         // 2) The ONE shared playback engine + theme controller for the whole app
-        playbackService = new PlaybackService(new PlaybackService.FileAudioCacheService(),
-                (song, position) -> System.out.println("[history] started: " + song + " at " + position));
+        LocalLibraryStore libraryStore = new LocalLibraryStore(Path.of("data"));
+        LibraryService libraryService = new LibraryService(libraryStore);
+        RecentlyPlayedService historyService = new RecentlyPlayedService(libraryStore, 20);
+        playbackService = new PlaybackService(new PlaybackService.FileAudioCacheService(), historyService);
         ThemeService.ThemeController themeController = new ThemeService.ThemeController(new ThemeService.DefaultThemeService(), playbackService);
 
         // 3) Player UI (reusable view)
@@ -99,14 +101,34 @@ public class AuraPlayerApp extends Application {
         playerView.setQueue(queue);
 
         BorderPane root = new BorderPane(playerView);
-        Label footer = new Label("JavaFX MediaPlayer · Real playback · Playback-synchronised themes");
+
+        // 4) My Library (Member 3) - favourites + recently played
+        LibraryView libraryView = new LibraryView(libraryService, historyService, playbackService, () -> root.setCenter(playerView));
+        playbackService.stateProperty().addListener((obs, o, n) -> {
+            if (n == PlaybackState.PLAYING) {
+                Platform.runLater(libraryView::refresh);
+            }
+        });
+
+        Button homeBtn = new Button("Player");
+        Button libraryBtn = new Button("My Library");
+        homeBtn.setStyle("-fx-font-weight: bold; -fx-background-radius: 16; -fx-padding: 6 14 6 14;");
+        libraryBtn.setStyle("-fx-font-weight: bold; -fx-background-radius: 16; -fx-padding: 6 14 6 14;");
+        homeBtn.setOnAction(e -> root.setCenter(playerView));
+        libraryBtn.setOnAction(e -> { libraryView.refresh(); root.setCenter(libraryView); });
+        javafx.scene.layout.HBox nav = new javafx.scene.layout.HBox(10, homeBtn, libraryBtn);
+        nav.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        nav.setPadding(new Insets(10, 16, 6, 16));
+        nav.setStyle("-fx-background-color: #0b1026;");
+
+        Label footer = new Label("JavaFX MediaPlayer - Real playback - Playback-synchronised themes");
         footer.setFont(Font.font("Segoe UI", 11));
         footer.setTextFill(Color.web("#94a3b8"));
         footer.setAlignment(javafx.geometry.Pos.CENTER);
         VBox footerBox = new VBox(footer);
         footerBox.setAlignment(javafx.geometry.Pos.CENTER);
         footerBox.setPadding(new Insets(2, 0, 8, 0));
-        // Footer sits over the gradient via the player view stack order: place as bottom of BorderPane
+        root.setTop(nav);
         root.setBottom(footerBox);
         root.setStyle("-fx-background-color: #0b1026;");
 
