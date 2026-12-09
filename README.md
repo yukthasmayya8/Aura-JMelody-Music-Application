@@ -55,14 +55,19 @@ mvn test
 ## Project structure
 
 ```
-src/main/java/aura/
-  AuraPlayerApp.java        entry point (creates the single shared services)
-  Song.java                 song model (+ CacheStatus)
-  PlaybackService.java      playback engine, cache and history services
-  ThemeService.java         dynamic themes (+ ThemeController)
-  PlayerView.java           player screen (+ built-in demo tracks)
-src/test/java/aura/
-  AuraTests.java            unit and integration tests
+The whole project is only 5 files:
+
+```
+pom.xml                                        build configuration
+src/main/java/aura/AuraPlayerApp.java        entire application:
+                                               AuraPlayerApp (entry point), Song model,
+                                               PlaybackService (engine, cache, history),
+                                               ThemeService (dynamic themes),
+                                               PlayerView (player screen + demo tracks)
+src/test/java/aura/AuraTests.java            all unit and integration tests
+README.md                                    this file
+.gitignore                                   excludes build output and generated audio
+```
 ```
 
 Built only with Java and JavaFX APIs — no HTML, CSS files, JavaScript, or web frameworks.
