@@ -38,14 +38,10 @@ Happy (purple-blue), Energetic (indigo-violet), Pop (bright), Default (dark navy
 
 ```bat
 mvn javafx:run
-
-:: single runnable jar (JDK still required)
-mvn package
-java -jar target\aura-player.jar
 ```
 
-You can also queue a file at startup: `java -jar target\aura-player.jar "C:\music\song.mp3"`,
-or use **Open Audio File…** inside the app.
+To play your own audio, use **Open Audio File…** inside the app
+(MP3, WAV, M4A, AAC, AIFF).
 
 ## Tests
 
@@ -61,13 +57,12 @@ mvn test
 ```
 src/main/java/aura/
   AuraPlayerApp.java        entry point (creates the single shared services)
-  Launcher.java             runnable-jar entry point
-  shared/                   Song model, CacheStatus
-  playback/                 PlaybackService, AudioCacheService, HistoryService
-  theme/                    ThemeService, ThemeController, Theme
-  ui/                       PlayerView (reusable player screen)
-  demo/                     built-in demo tracks and catalog
-src/test/java/aura/         unit and integration tests
+  Song.java                 song model (+ CacheStatus)
+  PlaybackService.java      playback engine, cache and history services
+  ThemeService.java         dynamic themes (+ ThemeController)
+  PlayerView.java           player screen (+ built-in demo tracks)
+src/test/java/aura/
+  AuraTests.java            unit and integration tests
 ```
 
 Built only with Java and JavaFX APIs — no HTML, CSS files, JavaScript, or web frameworks.

@@ -1,13 +1,4 @@
 package aura;
-import aura.demo.DemoAudioGenerator;
-import aura.demo.DemoCatalog;
-import aura.playback.FileAudioCacheService;
-import aura.playback.InMemoryHistoryService;
-import aura.playback.PlaybackService;
-import aura.shared.Song;
-import aura.theme.DefaultThemeService;
-import aura.theme.ThemeController;
-import aura.ui.PlayerView;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
@@ -39,8 +30,8 @@ public class AuraPlayerApp extends Application {
     public void start(Stage stage) throws Exception {
         // 1) Demo audio (generated once, local WAVs) + catalog
         Path audioDir = Path.of("audio", "demo");
-        DemoAudioGenerator.generateAll(audioDir);
-        List<Song> queue = new ArrayList<>(DemoCatalog.songs(audioDir));
+        PlayerView.DemoAudioGenerator.generateAll(audioDir);
+        List<Song> queue = new ArrayList<>(PlayerView.DemoCatalog.songs(audioDir));
 
         // Optional: first CLI arg = a real audio file the user wants queued/played
         List<String> params = getParameters().getRaw();
@@ -54,13 +45,14 @@ public class AuraPlayerApp extends Application {
                 queue.add(0, Song.builder("cli-" + System.currentTimeMillis(), title)
                         .artist("Local file").localCachePath(f.toAbsolutePath().toString())
                         .sourceFileName(fn).downloadPermitted(true)
-                        .cacheStatus(aura.shared.CacheStatus.CACHED).build());
+                        .cacheStatus(Song.CacheStatus.CACHED).build());
             }
         }
 
         // 2) The ONE shared playback engine + theme controller for the whole app
-        playbackService = new PlaybackService(new FileAudioCacheService(), new InMemoryHistoryService());
-        ThemeController themeController = new ThemeController(new DefaultThemeService(), playbackService);
+        playbackService = new PlaybackService(new PlaybackService.FileAudioCacheService(),
+                (song, position) -> System.out.println("[history] started: " + song + " at " + position));
+        ThemeService.ThemeController themeController = new ThemeService.ThemeController(new ThemeService.DefaultThemeService(), playbackService);
 
         // 3) Player UI (reusable view)
         PlayerView playerView = new PlayerView(playbackService, themeController);

@@ -1,4 +1,4 @@
-package aura.shared;
+package aura;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -14,6 +14,16 @@ import java.util.Objects;
  * when this is false (licence/availability), even if a sourceUrl exists.
  */
 public final class Song {
+
+    /** Lifecycle of a Song's local audio file. */
+    public enum CacheStatus {
+        UNKNOWN,
+        NOT_CACHED,
+        CACHING,
+        CACHED,
+        FAILED,
+        NOT_PERMITTED
+    }
 
     private final String id;
     private final String title;
