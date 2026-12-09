@@ -5,6 +5,5 @@ audio/
 .idea/
 *.iml
 dependency-reduced-pom.xml
-screenshots/run.log
-screenshots/run.err
+screenshots/
 .vscode/

@@ -5,8 +5,8 @@ import aura.shared.Song;
 /**
  * Shared theme contract. Implementations must be deterministic and explainable:
  * for a given Song the same Theme (and reason) must always be produced.
- * Member 4 / teammates may replace the implementation; the priority order
- * themeKey → genre → moods → Default is the agreed behaviour (see DefaultThemeService).
+ * The priority order themeKey → genre → moods → Default is fixed
+ * (see {@link DefaultThemeService}).
  */
 public interface ThemeService {
 

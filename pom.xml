@@ -7,11 +7,11 @@
     <groupId>aura</groupId>
     <artifactId>aura-player</artifactId>
     <version>1.0.0</version>
-    <name>AURA Player (Member 1)</name>
-    <description>AURA — Player UI, Playback Controls &amp; Playback-Synchronised Dynamic Background. JavaFX desktop only.</description>
+    <name>AURA Music Player</name>
+    <description>AURA desktop music player with real JavaFX MediaPlayer playback and a playback-synchronised dynamic background.</description>
 
     <properties>
-        <!-- Team-agreed Java version: change here only, e.g. 21. Requires JDK 17+. -->
+        <!-- Java version (requires JDK 17+). -->
         <java.version>17</java.version>
         <javafx.version>21.0.2</javafx.version>
         <junit.version>5.10.2</junit.version>

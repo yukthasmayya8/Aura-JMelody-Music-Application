@@ -15,7 +15,7 @@ import java.io.File;
 import java.util.Objects;
 
 /**
- * The single shared playback engine for AURA (Member 1). Every screen must observe
+ * The single shared playback engine for AURA. Every screen must observe
  * this one instance — never create a second MediaPlayer/service elsewhere.
  *
  * <p>Threading: public operations are called from the JavaFX Application Thread

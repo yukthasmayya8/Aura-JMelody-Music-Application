@@ -7,8 +7,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * The standalone demo queue. In the integrated app this list is replaced by the
- * team's shared queue (see docs/INTEGRATION.md) — PlayerView.setQueue(...) accepts any.
+ * Built-in demo queue. {@code PlayerView.setQueue(...)} accepts any queue of songs.
  *
  * <p>The four entries deliberately exercise the theme priority rules:
  * non-obvious themeKeys (calm/energetic/focus/happy) win over genre/moods.

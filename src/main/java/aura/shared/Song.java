@@ -6,12 +6,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Shared AURA song metadata model (single definition for the whole team).
- *
- * <p>Integration note: if the team already has its own Song class, delete this file,
- * keep the field names/semantics above, and adapt AudioCacheService/ThemeService
- * call-sites to the team's accessors — see docs/INTEGRATION.md. Do NOT keep two
- * competing Song classes in the integrated app.
+ * AURA song metadata model — the single Song definition used across the application.
  *
  * <p>Fields are final except {@code cacheStatus}, which the cache service updates
  * as files are resolved. {@code moods} is defensively copied and never null.

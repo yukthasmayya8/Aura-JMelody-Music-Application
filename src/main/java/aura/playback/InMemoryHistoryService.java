@@ -7,7 +7,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/** Standalone-demo HistoryService: keeps an in-memory log and prints to console. */
+/** In-memory HistoryService: keeps a log of started playbacks and prints to console. */
 public class InMemoryHistoryService implements HistoryService {
 
     public record Entry(Song song, Duration position) {}

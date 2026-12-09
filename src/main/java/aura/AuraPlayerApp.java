@@ -25,14 +25,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * AURA desktop entry point (standalone Member-1 demo shell).
+ * AURA desktop entry point. Creates the single shared {@link PlaybackService} and
+ * {@link ThemeController} and injects them into {@link PlayerView}; no other
+ * component creates its own MediaPlayer.
  *
- * <p>In the integrated team app, this class is replaced by the team's main window:
- * create ONE PlaybackService + ThemeController there and inject them into PlayerView
- * (see docs/INTEGRATION.md). No other screen may create its own MediaPlayer.
- *
- * <p>Demo/testing aid: pass {@code --play-first} to auto-play the first queue track
- * shortly after launch (used to capture verified running screenshots; harmless in class demo).
+ * <p>Pass {@code --play-first} to auto-play the first queue track shortly after launch.
  */
 public class AuraPlayerApp extends Application {
 
@@ -70,7 +67,7 @@ public class AuraPlayerApp extends Application {
         playerView.setQueue(queue);
 
         BorderPane root = new BorderPane(playerView);
-        Label footer = new Label("Member 1 · Player UI + Playback Controls + Dynamic Background  |  JavaFX MediaPlayer (real audio, no simulation)");
+        Label footer = new Label("JavaFX MediaPlayer · Real playback · Playback-synchronised themes");
         footer.setFont(Font.font("Segoe UI", 11));
         footer.setTextFill(Color.web("#94a3b8"));
         footer.setAlignment(javafx.geometry.Pos.CENTER);

@@ -30,15 +30,12 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Reusable AURA Player screen (Member 1): Player UI + playback controls +
+ * AURA player screen: track display, playback controls, and the
  * playback-synchronised dynamic background. Built purely with JavaFX APIs
  * (layouts/controls/shapes/inline styles set from Java — no CSS/HTML files).
  *
- * <p>Integration: construct ONE shared {@link PlaybackService} + {@link ThemeController}
- * in the app shell and inject them here. Other screens call the same service;
- * this view observes it, so the UI/theme always follow actual playback.
- * {@link #setQueueVisible(boolean)} hides the standalone demo-queue strip in the
- * integrated app, where the queue comes from the team instead.
+ * <p>Observes the shared {@link PlaybackService} and {@link ThemeController}, so the
+ * UI and theme always follow actual playback.
  *
  * <p>Selection vs playback: picking a queue item only PREVIEWS its metadata here
  * (title/artist/artwork) — it does not start audio and does not change the theme.
@@ -80,7 +77,7 @@ public class PlayerView extends StackPane {
     private final Label messageLabel = new Label("");
     private final Label headerStatus = new Label("");
 
-    // Demo queue strip (standalone demo / genuine queue for Prev-Next)
+    // Queue strip (used by Prev/Next)
     private final VBox queuePanel = new VBox(8);
     private final ListView<Song> queueList = new ListView<>();
     private final List<Song> queue = new ArrayList<>();
@@ -241,8 +238,7 @@ public class PlayerView extends StackPane {
         StackPane cardHolder = new StackPane(card);
         cardHolder.setAlignment(Pos.CENTER);
 
-        // Demo queue strip — genuine queue used by Prev/Next in standalone demo.
-        // In the integrated app the host supplies the real queue and may hide this panel.
+        // Queue strip — the genuine queue used by Prev/Next; can be hidden by the host.
         Label queueTitle = new Label("Queue — select to preview, press Play to play");
         queueTitle.setFont(Font.font("Segoe UI", FontWeight.EXTRA_BOLD, 13));
         queueTitle.setTextFill(Color.web("#e2e8f0"));
@@ -516,7 +512,7 @@ public class PlayerView extends StackPane {
 
     // ------------------------------------------------------------------ queue
 
-    /** Supplies the genuine playback queue (demo songs standalone; team queue when integrated). */
+    /** Supplies the playback queue used by Prev/Next. */
     public void setQueue(List<Song> songs) {
         queue.clear();
         if (songs != null) queue.addAll(songs);
@@ -530,7 +526,7 @@ public class PlayerView extends StackPane {
 
     public List<Song> getQueue() { return List.copyOf(queue); }
 
-    /** Hide the demo-queue strip in the integrated app (queue then comes from the team). */
+    /** Show or hide the queue strip. */
     public void setQueueVisible(boolean visible) {
         queuePanel.setVisible(visible);
         queuePanel.setManaged(visible);

@@ -7,7 +7,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * Generates the standalone-demo tracks as local WAV files (16-bit mono PCM,
+ * Generates the built-in demo tracks as local WAV files (16-bit mono PCM,
  * 22050 Hz) using only the JDK — no bundled/downloaded copyrighted audio, so the
  * demo always works offline and legally. Files are created once in
  * {@code audio/demo/} relative to the working directory and reused afterwards.
