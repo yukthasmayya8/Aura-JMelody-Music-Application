@@ -1,4 +1,4 @@
-﻿package aura;
+package aura;
 
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -85,10 +85,10 @@ public final class LibraryView extends BorderPane {
 
         VBox.setVgrow(favouritesList, Priority.ALWAYS);
         VBox.setVgrow(historyList, Priority.ALWAYS);
-        favouritesBox.getChildren().addAll(countLabel, favouritesList);
-        historyBox.getChildren().addAll(countLabel, historyList);
+        favouritesBox.getChildren().add(favouritesList);
+        historyBox.getChildren().add(historyList);
 
-        VBox top = new VBox(8, heading, description, tabs, statusLabel);
+        VBox top = new VBox(8, heading, description, tabs, countLabel, statusLabel);
         top.setPadding(new Insets(16, 16, 8, 16));
 
         VBox center = new VBox(10, favouritesBox, emptyLabel, discoverButton);

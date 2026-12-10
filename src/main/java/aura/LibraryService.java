@@ -1,4 +1,4 @@
-﻿package aura;
+package aura;
 
 import java.util.ArrayList;
 import java.util.Collections;

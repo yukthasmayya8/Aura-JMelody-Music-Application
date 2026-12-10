@@ -1,5 +1,6 @@
-﻿package aura;
+package aura;
 
+import aura.PlaybackService.HistoryService;
 import javafx.util.Duration;
 import java.util.ArrayList;
 import java.util.Collections;

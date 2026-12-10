@@ -1,6 +1,4 @@
-﻿package aura;
-
-import javafx.util.Duration;
+package aura;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
