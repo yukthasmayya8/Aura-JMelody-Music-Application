@@ -1,44 +1,90 @@
+<div align="center">
 
 # AURA — JMelody Music Application
 
-<div align="center">
-
 ### A JavaFX Desktop Music Player with Playback-Synchronized Visual Themes
 
-AURA combines real-time audio playback with dynamic visual atmospheres that respond to the characteristics of the currently playing track.
+![Java](https://img.shields.io/badge/Java-17%2B-orange)
+![JavaFX](https://img.shields.io/badge/JavaFX-21.0.2-blue)
+![Maven](https://img.shields.io/badge/Maven-3.9%2B-red)
+![Project](https://img.shields.io/badge/Project-Academic%20Micro%20Project-blueviolet)
 
-<br/>
-
-<img src="https://img.shields.io/badge/Java-17%2B-orange?style=for-the-badge&logo=openjdk&logoColor=white" alt="Java 17+" />
-<img src="https://img.shields.io/badge/JavaFX-21.0.2-blue?style=for-the-badge&logo=java&logoColor=white" alt="JavaFX 21.0.2" />
-<img src="https://img.shields.io/badge/Maven-3.9%2B-red?style=for-the-badge&logo=apachemaven" alt="Maven 3.9+" />
-<img src="https://img.shields.io/badge/Testing-JUnit%205-green?style=for-the-badge" alt="JUnit 5" />
-
-<br/>
-
-**Academic Java Micro Project**
+**Music playback with a visual atmosphere that changes along with the music.**
 
 </div>
 
+AURA (JMelody Music Application) is a desktop music player developed using Java and JavaFX. It combines audio playback, music-library browsing, and dynamic visual themes in one application.
+
+The player uses JavaFX `MediaPlayer` for actual audio playback. It also includes a theme-resolution system that uses track metadata to select the visual atmosphere. Other features include local audio-file support, an offline demonstration catalogue, audio caching, queue management, and playback-state handling.
+
 ---
 
-## 1. Introduction
+## Quick Overview
 
-AURA (JMelody Music Application) is a desktop music player developed using Java and JavaFX. It integrates audio playback functionality with a dynamic visual environment that adapts to the musical characteristics of the active track.
+### Quick Start
 
-Traditional music players generally maintain a consistent visual appearance regardless of the music being played. AURA introduces a playback-synchronized theming mechanism in which the application's visual atmosphere changes according to the resolved theme of the currently playing track.
+**Requirements:** JDK 17+, Maven 3.9+, and a desktop environment with JavaFX graphics support.
 
-The application is designed around three primary objectives:
+```bash
+git clone https://github.com/yukthasmayya8/Aura-JMelody-Music-Application.git
+cd Aura-JMelody-Music-Application
+mvn javafx:run
+```
 
-- **Reliable Audio Playback:** Provide essential music playback functionality with accurate progress tracking, seeking, volume adjustment, and playback-state management.
-- **Dynamic Visual Experience:** Synchronize the application's visual appearance with the musical characteristics of the active track.
-- **Predictable Application Behaviour:** Maintain consistent playback and theme states during track selection, preparation, playback, interruption, completion, and error handling.
+To start with the first available track:
 
-AURA also supports local audio files, an automatically generated offline demonstration catalog, and a cache-first audio resolution mechanism.
+```bash
+mvn javafx:run -Djavafx.args="--play-first"
+```
 
-## 2. Features and Functionalities
+To open a local audio file:
 
-### 2.1 Audio Playback Management
+```bash
+mvn javafx:run -Djavafx.args="path/to/song.mp3"
+```
+
+### Key Features
+
+- Real audio playback using JavaFX `MediaPlayer`.
+- Play, pause, resume, stop, previous, and next controls.
+- Music-library browsing and track selection.
+- Dynamic themes based on track metadata.
+- Queue preview without automatically starting playback.
+- Support for common local audio formats.
+- Locally generated demonstration audio for offline use.
+- Cache-first audio loading and background downloads.
+- Playback lifecycle and error handling.
+- Automated tests using JUnit 5.
+
+---
+
+## Screenshots and Demo
+
+AURA has a visual interface with different themes, so screenshots of the running application are useful for understanding the project.
+
+**Home Screen**
+
+<!-- Add the actual home-screen screenshot to the repository and replace the path below. -->
+<!-- ![AURA Home Screen](docs/screenshots/home-screen.png) -->
+
+**Music Library**
+
+<!-- ![AURA Music Library](docs/screenshots/music-library.png) -->
+
+**Playback and Dynamic Themes**
+
+<!-- ![AURA Playback and Themes](docs/screenshots/playback-themes.png) -->
+
+**Application Demo**
+
+<!-- Add a GIF demonstrating track selection, playback controls, and theme changes. -->
+<!-- ![AURA Demo](docs/screenshots/aura-demo.gif) -->
+
+---
+
+## 1. Features and Functionalities
+
+### 1.1 Audio Playback Management
 
 AURA uses JavaFX `MediaPlayer` to manage actual audio playback.
 
@@ -54,61 +100,57 @@ The playback system supports:
 - Volume adjustment through a slider.
 - Playback completion and error handling.
 
-The application maintains a shared playback service responsible for managing the active `MediaPlayer` instance and exposing observable playback state and progress information.
+The playback implementation manages the active media-player instance and makes playback state and progress information available to the interface.
 
-### 2.2 Playback-Synchronized Visual Themes
+### 1.2 Playback-Synchronized Visual Themes
 
-AURA dynamically changes its visual atmosphere according to the theme resolved for the currently playing track.
+AURA changes its visual appearance according to the theme resolved for the currently playing track.
 
-The supported visual themes include:
+The available themes include:
 
 | Theme | Description |
-|:---|:---|
-| Calm | A relaxed visual atmosphere |
-| Classical | An atmosphere associated with classical music |
-| Focus | A visually focused environment |
-| Happy | A bright and positive atmosphere |
-| Energetic | A more vibrant visual atmosphere |
-| Pop | A pop-oriented visual atmosphere |
-| Default | The default dark-navy appearance |
+|---|---|
+| Calm | A relaxed visual atmosphere. |
+| Classical | An atmosphere associated with classical music. |
+| Focus | A visually focused environment. |
+| Happy | A bright and positive atmosphere. |
+| Energetic | A vibrant visual atmosphere. |
+| Pop | A pop-oriented visual atmosphere. |
+| Default | The default dark-navy appearance. |
 
-Theme transitions are controlled by playback state rather than track selection.
+Theme selection uses track metadata such as `themeKey`, `genre`, and `mood`. The theme-resolution process is explained in Section 3.
 
-This ensures that:
+### 1.3 Music Library and Queue Management
 
-- Selecting a track does not immediately change the active theme.
-- Previewing queue items does not interrupt existing playback.
-- Preparing a track retains the previously active theme.
-- Starting playback applies the newly resolved track theme.
-- Pausing and resuming preserve the current visual atmosphere.
-- Stopping, completing, or encountering a playback error returns the application to its default atmosphere.
+AURA provides separate views for the main application and the music library.
 
-### 2.3 Track Preview and Queue Management
+Users can browse available tracks, inspect their information, and select songs from the collection.
 
-The application provides a track queue that allows users to browse and select available tracks.
+The queue supports:
 
-Selecting a queue item updates the displayed track information without automatically initiating playback.
+- Browsing available tracks.
+- Previewing track information.
+- Selecting a track.
+- Previous and next track navigation.
 
-The preview mechanism is intentionally separated from playback execution. This prevents track selection from unintentionally changing the active audio or visual theme.
+Selecting a queue item updates the displayed track information without automatically starting playback. This allows users to explore the collection without interrupting the currently playing track.
 
-The queue also supports navigation through the Previous and Next playback controls.
+### 1.4 Offline Demonstration Catalogue
 
-### 2.4 Offline Demonstration Catalog
+AURA includes a built-in demonstration catalogue containing locally generated WAV audio.
 
-AURA includes an offline demonstration catalog containing four royalty-free WAV tracks.
+The demonstration files are generated using the Java Development Kit through the `DemoAudioGenerator` component.
 
-These demonstration tracks are generated locally using the Java Development Kit through the `DemoAudioGenerator` component.
+This provides:
 
-This approach provides:
-
-- A ready-to-use demonstration catalog.
+- A ready-to-use collection for testing the player.
 - No dependency on external music downloads for the built-in tracks.
 - Local audio generation during application initialization when required.
-- A consistent set of demonstration files for playback and testing.
+- Audio files that can be used for playback and testing.
 
-### 2.5 Local Audio File Support
+### 1.5 Local Audio File Support
 
-Users can import audio files directly from their local system using the **Open Audio File...** functionality.
+Users can import audio files directly from their system through the **Open Audio File...** functionality.
 
 Supported file extensions include:
 
@@ -119,109 +161,91 @@ Supported file extensions include:
 - AIFF
 - AIF
 
-Imported files can be added to the playback queue and played through the application's playback service.
+Imported files can be added to the playback queue and played through the application's playback system.
 
 Actual codec support depends on the JavaFX media implementation and the operating system.
 
-### 2.6 Cache-First Audio Loading
+### 1.6 Cache-First Audio Loading
 
-AURA implements a cache-first approach to audio resolution.
+AURA uses a cache-first approach when resolving audio resources.
 
-The `FileAudioCacheService` is responsible for resolving available audio files and reusing local resources where possible.
+The `FileAudioCacheService` handles audio-file resolution and reuses locally available resources wherever possible.
 
 Its responsibilities include:
 
 - Checking for an existing local audio resource.
 - Reusing available cached files.
 - Handling permitted remote audio downloads.
-- Performing download-related work through background tasks rather than blocking the JavaFX user interface.
+- Performing download-related work through background tasks.
 - Providing the resolved audio resource to the playback system.
 
-This reduces unnecessary repeated downloads and helps maintain responsiveness during audio preparation.
+Background loading keeps longer-running file operations away from the JavaFX UI thread, helping the interface remain responsive.
 
-### 2.7 Playback Lifecycle and State Management
+### 1.7 Playback Lifecycle and State Management
 
-The application explicitly handles multiple playback states to maintain predictable behaviour throughout the media lifecycle.
-
-The supported states are:
+The application handles multiple playback states to keep the interface and media player in sync.
 
 | State | Description |
-|:---|:---|
-| Empty | No active track is available |
-| Preparing | The selected audio resource is being loaded |
-| Ready | The media player is prepared for playback |
-| Playing | Audio playback is active |
-| Paused | Playback is temporarily suspended |
-| Stopped | Playback has been stopped and the player disposed |
-| Completed | The current track has finished playing |
-| Error | An error has occurred during media preparation or playback |
+|---|---|
+| Empty | No active track is available. |
+| Preparing | The selected audio resource is being loaded. |
+| Ready | The media player is prepared for playback. |
+| Playing | Audio playback is active. |
+| Paused | Playback is temporarily suspended. |
+| Stopped | Playback has been stopped and the player disposed. |
+| Completed | The current track has finished playing. |
+| Error | An error occurred during media preparation or playback. |
 
-The playback service manages transitions between these states and publishes observable information to the user interface.
+The playback implementation manages transitions between these states and makes the relevant information available to the interface.
 
-### 2.8 Safe Track Switching
+### 1.8 Safe Track Switching
 
-AURA includes lifecycle safeguards to prevent outdated media callbacks from interfering with subsequent tracks.
+Switching tracks involves more than creating a new media player. Events and callbacks from an earlier player must not affect the newly selected track.
 
-When switching tracks, the application must account for callbacks and events associated with previously active `MediaPlayer` instances.
+AURA includes safeguards for:
 
-The playback implementation uses safeguards to ensure that:
+- Disposing of previous `MediaPlayer` instances.
+- Preventing stale callbacks from modifying the current playback state.
+- Keeping the active player consistent during track transitions.
+- Ensuring playback-related interface updates correspond to the current media session.
 
-- Old player instances do not incorrectly modify the current playback state.
-- Stale callbacks cannot interfere with a newly selected track.
-- The active player is managed consistently during track transitions.
-- Playback-related UI updates correspond to the current media session.
+These safeguards help avoid incorrect playback information when users move between tracks.
 
-These mechanisms improve the reliability of track switching and playback-state synchronization.
+---
 
-## 3. Application Interface
+## 2. Application Interface
 
-The JavaFX interface provides the following components:
+The JavaFX interface includes the following components:
 
 | Interface Component | Functionality |
-|:---|:---|
-| Dynamic Background | Displays gradient-based visual atmospheres associated with the active theme |
-| Artwork Area | Provides the track artwork display region |
-| Track Information | Displays the title, artist, and album or collection |
-| Playback Status | Communicates the current playback state |
-| Seek Bar | Displays playback progress and supports seeking |
-| Play/Pause Controls | Starts, pauses, and resumes playback |
-| Stop Control | Stops playback and disposes of the active player |
-| Previous/Next Controls | Navigates through the playback queue |
-| Volume Slider | Adjusts the playback volume |
-| Track Queue | Allows users to browse and preview tracks |
-| Theme Explanation | Displays a human-readable explanation of the active visual theme |
+|---|---|
+| Home View | Main application interface and player experience. |
+| Library View | Displays the available music collection. |
+| Dynamic Background | Displays gradient-based visual atmospheres. |
+| Artwork Area | Provides the track artwork display region. |
+| Track Information | Displays title, artist, and album or collection. |
+| Playback Status | Communicates the current playback state. |
+| Seek Bar | Displays playback progress and supports seeking. |
+| Play/Pause Controls | Starts, pauses, and resumes playback. |
+| Stop Control | Stops playback and disposes of the active player. |
+| Previous/Next Controls | Navigates through the playback queue. |
+| Volume Slider | Adjusts playback volume. |
+| Track Queue | Allows users to browse and preview tracks. |
+| Theme Explanation | Displays a human-readable explanation of the active visual theme. |
+| Audio File Selection | Opens supported local audio files. |
 
-<!-- Add screenshots of the actual application interface here -->
+---
 
-## 4. Playback and Theme Synchronization
+## 3. Theme Resolution and Playback Behaviour
 
-One of AURA's central implementation concepts is the separation of track selection, media preparation, and actual playback.
+### 3.1 Theme Resolution Priority
 
-The visual theme is determined by the currently playing track rather than the currently selected queue item.
+AURA determines the visual theme using track metadata in the following priority order:
 
-### 4.1 Playback and Theme Behaviour
-
-| Playback State | Audio Behaviour | Visual Atmosphere |
-|:---|:---|:---|
-| Selecting / Previewing | No playback initiated | Existing theme remains unchanged |
-| Preparing / Ready | Audio loading or prepared | Existing theme is retained |
-| Playing | Media is actively playing | Resolved track theme is applied |
-| Paused | Playback is suspended | Current theme is retained |
-| Resumed | Playback continues from the retained position | Current theme is retained |
-| Stopped | Player is disposed | Default dark-navy atmosphere |
-| Completed | Playback has ended | Default dark-navy atmosphere |
-| Error | Playback or preparation has failed | Default dark-navy atmosphere |
-
-### 4.2 Theme Resolution Priority
-
-The application uses a deterministic theme-resolution mechanism to identify the visual atmosphere associated with a track.
-
-The resolution follows this priority order:
-
-1. **`themeKey`** — Explicit theme information provided for the track.
-2. **`genre`** — Theme identification based on the track's genre.
-3. **First matching `mood`** — Theme identification using the first recognized mood.
-4. **Default** — Applied when no supported theme can be resolved.
+1. `themeKey` — Explicit theme information provided for the track.
+2. `genre` — Theme identification based on the track's genre.
+3. First matching `mood` — Theme identification using the first recognized mood.
+4. Default — Used when no supported theme can be resolved.
 
 Theme matching follows these rules:
 
@@ -230,160 +254,168 @@ Theme matching follows these rules:
 - Supported aliases are recognized during theme resolution.
 - The default theme is used when no valid match is found.
 
-Supported theme aliases include:
+Supported aliases include:
 
 | Alias | Theme Interpretation |
-|:---|:---|
+|---|---|
 | `chill` | Calm |
 | `study` | Focus |
 | `upbeat` | Happy / energetic |
 | `workout` | Energetic |
 
-The resolution mechanism ensures that theme selection remains deterministic and explainable.
+### 3.2 Playback and Theme Behaviour
 
-## 5. Technology Stack
+The theme is determined by the track that is actually playing, not merely by the track selected in the queue.
 
-AURA is developed using Java-based desktop technologies.
+| Playback State | Audio Behaviour | Visual Atmosphere |
+|---|---|---|
+| Selecting / Previewing | No playback initiated. | Existing theme remains unchanged. |
+| Preparing / Ready | Audio is loading or prepared. | Existing theme is retained. |
+| Playing | Media is actively playing. | Resolved track theme is applied. |
+| Paused | Playback is suspended. | Current theme is retained. |
+| Resumed | Playback continues from the retained position. | Current theme is retained. |
+| Stopped | Player is disposed. | Default dark-navy atmosphere. |
+| Completed | Playback has ended. | Default dark-navy atmosphere. |
+| Error | Playback or preparation has failed. | Default dark-navy atmosphere. |
+
+---
+
+## 4. Technology Stack
 
 | Technology | Version | Purpose |
-|:---|:---|:---|
-| Java | 17+ | Primary programming language |
-| JavaFX | 21.0.2 | Desktop user interface and media playback |
-| Apache Maven | 3.9+ | Project build and dependency management |
-| JUnit 5 | As configured in `pom.xml` | Automated unit and integration testing |
+|---|---|---|
+| Java | 17+ | Primary programming language. |
+| JavaFX | 21.0.2 | Desktop user interface and media playback. |
+| Apache Maven | 3.9+ | Project build and dependency management. |
+| JUnit 5 | As configured in `pom.xml` | Automated unit and integration testing. |
 
-## 6. Architecture and Implementation
+---
 
-The application uses a compact, modular architecture in which playback management, theme resolution, caching, data representation, and interface rendering are organized into distinct components.
+## 5. Architecture and Implementation
 
-### 6.1 Application Entry Point — `AuraPlayerApp`
+AURA's implementation is divided into application views, catalogue and track-related components, playback management, audio caching, and theme handling.
 
-`AuraPlayerApp` initializes the application and coordinates its primary components.
+### 5.1 Application Entry Point — `AuraPlayerApp`
+
+`AuraPlayerApp` initializes the application and brings together its primary components.
 
 Its responsibilities include:
 
-- Initializing the demonstration audio catalog.
-- Setting up the queue data.
-- Initializing playback and theme services.
+- Initializing the demonstration audio catalogue.
+- Setting up queue data.
+- Initializing playback and theme functionality.
 - Creating and configuring the JavaFX stage.
-- Setting up the player interface.
+- Setting up the application interface.
 - Managing application startup.
 
-### 6.2 Song Model — `Song`
+### 5.2 Home Interface — `HomeView`
 
-The `Song` component represents individual tracks in the application.
+`HomeView` provides the main application screen.
 
-It stores track metadata and cache-related information.
+It contains the primary player experience, including the track display, playback-related controls, and visual presentation.
 
-The model uses a builder-based API to construct song instances and provides a structured representation of the audio resources used by the playback system.
+### 5.3 Music Library — `LibraryView`
 
-### 6.3 Playback Service — `PlaybackService`
+`LibraryView` handles the music-library interface.
 
-`PlaybackService` manages the application's shared JavaFX `MediaPlayer` instance.
+It allows users to browse the available collection and select tracks. Track selection and actual playback remain separate operations.
+
+### 5.4 Catalogue Management — `CatalogueService`
+
+`CatalogueService` handles music-catalogue operations and provides access to the available track information.
+
+It supports the organization and retrieval of catalogue entries used by the application's views and playback functionality.
+
+### 5.5 Song Model — `Song`
+
+`Song` represents an individual music track.
+
+It maintains track metadata and associated audio information, including cache-related details. The model uses a builder-based API to construct song instances.
+
+### 5.6 Playback Management
+
+The playback implementation manages the active JavaFX `MediaPlayer` instance.
 
 Its responsibilities include:
 
 - Creating and managing the active media player.
 - Controlling playback operations.
-- Publishing observable playback-state information.
+- Publishing playback-state information.
 - Tracking current playback position and duration.
 - Supporting seeking and volume adjustment.
-- Managing media lifecycle transitions.
 - Handling completion and error callbacks.
-- Protecting track switching from stale callbacks and outdated player instances.
+- Managing player disposal during track transitions.
+- Preventing outdated callbacks from affecting a new track.
 
-This component separates playback logic from the user interface.
+### 5.7 Audio Cache Management — `FileAudioCacheService`
 
-### 6.4 Audio Cache Service — `FileAudioCacheService`
+`FileAudioCacheService` manages audio-resource resolution.
 
-`FileAudioCacheService` manages audio resource resolution.
+It checks locally available resources before using permitted remote downloads. Download-related work is performed through background tasks rather than blocking the JavaFX interface.
 
-It implements the cache-first loading approach by checking locally available resources before using permitted remote downloads.
+### 5.8 Theme Management — `ThemeService` and `ThemeController`
 
-Download operations are handled outside the JavaFX UI thread through background tasks to avoid blocking user interaction.
+Theme handling has two main parts.
 
-### 6.5 Theme Service — `ThemeService`
+**ThemeService**
 
-`ThemeService` is responsible for determining the appropriate visual theme for a song.
+- Resolves a track's theme from its metadata.
+- Applies the `themeKey → genre → mood → Default` priority.
+- Handles case-insensitive matching.
+- Supports configured aliases.
+- Provides a default fallback.
 
-It evaluates the available theme metadata using the defined priority order:
+**ThemeController**
 
-`themeKey → genre → mood → Default`
+- Handles theme changes based on playback state.
+- Keeps the existing theme during queue preview and preparation.
+- Applies the resolved theme when playback begins.
+- Returns to the default atmosphere after stopping, completion, or playback errors.
 
-The service also handles case-insensitive matching, whitespace normalization, and supported theme aliases.
+### 5.9 Demonstration Audio — `DemoAudioGenerator`
 
-### 6.6 Theme Controller — `ThemeController`
+`DemoAudioGenerator` creates the application's built-in demonstration WAV files locally using the JDK.
 
-`ThemeController` manages theme-related state decisions and coordinates visual theme transitions.
+This provides demonstration audio without requiring externally sourced music recordings.
 
-It ensures that the resolved theme is applied in accordance with playback state rather than merely responding to queue selection.
+---
 
-It also manages the return to the default visual atmosphere when playback stops, completes, or encounters an error.
+## 6. Project Structure
 
-### 6.7 Player View — `PlayerView`
-
-`PlayerView` is responsible for rendering the JavaFX interface.
-
-It connects the visible controls to the shared playback and theme services.
-
-Its responsibilities include:
-
-- Displaying track information.
-- Rendering playback controls.
-- Showing progress and duration.
-- Providing seeking and volume controls.
-- Displaying and managing the track queue.
-- Rendering the active visual atmosphere.
-- Presenting a human-readable theme explanation.
-
-### 6.8 Demonstration Audio Generator — `DemoAudioGenerator`
-
-`DemoAudioGenerator` generates the application's built-in demonstration WAV files locally using the JDK.
-
-It provides the offline demonstration catalog without requiring externally sourced copyrighted audio recordings.
-
-## 7. Project Structure
-
-The project maintains a compact source structure with the main application implementation and a dedicated test source.
+The source is organized into separate Java classes for the application views, catalogue, track representation, and supporting functionality.
 
 ```text
-JMelody-Music-Application-
+Aura-JMelody-Music-Application/
 │
 ├── pom.xml
-│   └── Maven, JavaFX and JUnit configuration
-│
 ├── README.md
-│   └── Project documentation
 │
-└── src
+└── src/
+    ├── main/
+    │   └── java/
+    │       └── aura/
+    │           ├── AuraPlayerApp.java
+    │           ├── HomeView.java
+    │           ├── LibraryView.java
+    │           ├── CatalogueService.java
+    │           ├── Song.java
+    │           └── ...
     │
-    ├── main
-    │   └── java
-    │       └── aura
-    │           └── AuraPlayerApp.java
-    │               ├── Application entry point
-    │               ├── Song model
-    │               ├── Playback service
-    │               ├── Audio cache service
-    │               ├── Theme service and controller
-    │               ├── Player view
-    │               ├── Demo catalog
-    │               └── Demo audio generator
-    │
-    └── test
-        └── java
-            └── aura
-                └── AuraTests.java
-                    └── Unit and integration tests
+    └── test/
+        └── java/
+            └── aura/
+                └── ...
 ```
 
-The implementation is intentionally compact. The application entry point, data model, playback services, theme management, player interface, demonstration catalog, and audio generation functionality are maintained within the main application source.
+The tree highlights the principal application classes rather than listing every source file. Additional classes and test files are maintained in their respective source directories.
 
-## 8. Getting Started
+---
 
-### 8.1 Prerequisites
+## 7. Getting Started
 
-The following software is required to build and execute AURA:
+### 7.1 Prerequisites
+
+The following software is required to build and run AURA:
 
 - JDK 17 or newer.
 - Apache Maven 3.9 or newer.
@@ -396,27 +428,25 @@ java -version
 mvn -version
 ```
 
-### 8.2 Clone the Repository
+### 7.2 Clone the Repository
 
 ```bash
-git clone https://github.com/yukthasmayya8/JMelody-Music-Application-.git
+git clone https://github.com/yukthasmayya8/Aura-JMelody-Music-Application.git
 ```
 
-### 8.3 Navigate to the Project Directory
+### 7.3 Navigate to the Project Directory
 
 ```bash
-cd JMelody-Music-Application-
+cd Aura-JMelody-Music-Application
 ```
 
-### 8.4 Run the Application
-
-Execute the following Maven command:
+### 7.4 Run the Application
 
 ```bash
 mvn javafx:run
 ```
 
-To launch the application and immediately start the first queue item:
+To launch the application and start the first available track:
 
 ```bash
 mvn javafx:run -Djavafx.args="--play-first"
@@ -428,11 +458,27 @@ To launch the application with a local audio file:
 mvn javafx:run -Djavafx.args="path/to/song.mp3"
 ```
 
+---
+
+## 8. Using AURA
+
+1. **Open the application:** Launch AURA and explore the home screen.
+2. **Browse the library:** Open the library view to explore available tracks.
+3. **Select a track:** Choose a song to preview its information.
+4. **Start playback:** Press Play to begin audio playback.
+5. **Pause or resume:** Use the playback controls to pause or continue the current track.
+6. **Seek:** Drag the seek bar to move to a different playback position and release it.
+7. **Adjust volume:** Use the volume slider to change the audio level.
+8. **Navigate tracks:** Use Previous and Next to move through the queue.
+9. **Open local audio:** Use the Open Audio File option to select a supported file from the system.
+
+---
+
 ## 9. Testing and Verification
 
 AURA includes a JUnit 5 test suite covering its core functionality and selected integration scenarios.
 
-Execute the complete test suite using:
+Run the complete test suite using:
 
 ```bash
 mvn test
@@ -440,22 +486,22 @@ mvn test
 
 ### 9.1 Test Coverage
 
-The automated tests cover the following areas:
-
 | Test Area | Verification |
-|:---|:---|
-| Theme Resolution | Theme priority, matching, aliases, and fallback behaviour |
-| Theme Controller | Playback-state-based theme decisions |
-| Audio Cache | Local and remote audio cache resolution |
-| Volume Management | Volume value clamping |
-| Seeking | Seek-position clamping |
-| Song Metadata | Defensive handling of song metadata |
-| Demo Audio | WAV generation and demonstration catalog integrity |
-| Media Integration | JavaFX MediaPlayer lifecycle operations |
+|---|---|
+| Theme Resolution | Theme priority, matching, aliases, and fallback behaviour. |
+| Theme Controller | Playback-state-based theme decisions. |
+| Audio Cache | Local and remote audio-cache resolution. |
+| Volume Management | Volume-value clamping. |
+| Seeking | Seek-position clamping. |
+| Song Metadata | Defensive handling of song metadata. |
+| Demo Audio | WAV generation and catalogue integrity. |
+| Media Integration | JavaFX `MediaPlayer` lifecycle operations. |
 
 ### 9.2 Real-Media Integration Test
 
-The real-media integration test initializes JavaFX, generates a demonstration WAV file, and verifies the following playback sequence:
+The real-media integration test initializes JavaFX, generates demonstration WAV audio, and exercises the media-player lifecycle.
+
+The test verifies the following sequence:
 
 ```text
 Play
@@ -473,34 +519,41 @@ Seek
 Stop
 ```
 
-The test validates actual JavaFX media-player behaviour rather than relying exclusively on simulated playback states.
+The test exercises actual JavaFX media-player behaviour rather than relying exclusively on simulated playback states.
 
-**Environment requirement:** A desktop display with JavaFX graphics support is required to execute this integration test.
+**Environment requirement:** A desktop display with JavaFX graphics support is required to execute this integration test. Headless environments may not provide the required graphics support.
+
+---
 
 ## 10. Runtime Output and Storage
 
 AURA generates certain runtime directories as needed.
 
 | Directory | Purpose |
-|:---|:---|
-| `audio/` | Stores locally generated demonstration tracks |
-| `target/` | Contains Maven build output |
-| `~/.aura/cache/` | Stores downloaded or cached remote audio resources |
+|---|---|
+| `audio/` | Stores locally generated demonstration tracks. |
+| `target/` | Contains Maven build output. |
+| `~/.aura/cache/` | Stores downloaded or cached remote audio resources. |
 
-These directories are generated during application execution or the Maven build process and are not part of the core source implementation.
+These directories are separate from the main Java source implementation.
+
+---
 
 ## 11. Troubleshooting
 
 ### 11.1 JavaFX Does Not Start
 
-Verify that JDK 17 or newer is active.
+- Verify that JDK 17 or newer is active.
+- Check the installed Maven version.
+- Ensure that the application is launched from the repository root.
+- Confirm that the environment supports JavaFX graphics.
+
+Check the installed versions:
 
 ```bash
 java -version
 mvn -version
 ```
-
-Ensure that the application is launched from the repository root so that relative demonstration audio paths resolve correctly.
 
 ### 11.2 Maven Cannot Download Dependencies
 
@@ -531,45 +584,64 @@ Also verify that:
 
 ### 11.4 Demonstration Audio Is Missing or Empty
 
-Delete the generated `audio` directory and restart AURA.
+If the generated demonstration audio is missing or invalid:
 
-The application will recreate the demonstration WAV files when required.
+1. Close the application.
+2. Delete the generated `audio/` directory.
+3. Restart AURA.
+
+The application can recreate the demonstration WAV files when required.
+
+---
 
 ## 12. Development and Contributions
 
-AURA was developed collaboratively as part of an academic Java Micro Project.
+AURA was developed collaboratively as part of an academic Java Technologies micro project.
 
-The project emphasizes modular implementation, playback-state management, predictable visual transitions, and maintainable desktop application development.
+The project can be extended with improvements to playback functionality, music-library management, audio handling, and visual themes.
 
-The architecture provides scope for future improvements to audio handling, user-interface functionality, and visual theme management.
+For contributions:
+
+1. Fork the repository.
+2. Create a feature branch:
+
+   ```bash
+   git checkout -b feature/your-feature
+   ```
+
+3. Make focused changes.
+4. Run the test suite:
+
+   ```bash
+   mvn test
+   ```
+
+5. Commit your changes with a descriptive message.
+6. Open a Pull Request with a clear description and relevant test evidence.
+
+---
 
 ## 13. Project Team
 
-<div align="center">
-
-**Developed by**
+Developed collaboratively by:
 
 | Team Member |
-|:---:|
+|---|
 | Shravya |
 | Shreekala |
 | Vidhusha Shaniyar Naik |
 | Yuktha S. Mayya |
 
-</div>
+---
 
 ## 14. License
 
-No license file has been added to this repository yet. Until a license is provided, the repository remains subject to default copyright restrictions.
+No license has been specified for this repository.
 
-The built-in demonstration audio is generated locally and does not contain externally sourced copyrighted recordings.
+Until a license is added, the project remains subject to default copyright restrictions. No permission to redistribute, modify, or reuse the project should be assumed.
 
 ---
 
 <div align="center">
 
-### AURA — Where Music Meets Atmosphere
-
-**Built with Java, JavaFX, and Maven.**
-
-</div>
+### AU
