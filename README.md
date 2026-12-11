@@ -644,4 +644,8 @@ Until a license is added, the project remains subject to default copyright restr
 
 <div align="center">
 
-### AU
+### AURA — Where Music Meets Atmosphere
+
+**Built with Java, JavaFX, and Maven.**
+
+</div>
