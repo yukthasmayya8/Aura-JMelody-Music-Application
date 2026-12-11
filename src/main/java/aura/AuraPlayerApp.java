@@ -331,10 +331,13 @@ class PlaybackService {
     private final ObjectProperty<Duration> currentTime = new SimpleObjectProperty<>(Duration.ZERO);
     private final ObjectProperty<String> errorMessage = new SimpleObjectProperty<>(null);
     private final DoubleProperty volume = new SimpleDoubleProperty(0.8);
+    private final ObjectProperty<float[]> spectrum = new SimpleObjectProperty<>(null);
 
     private MediaPlayer mediaPlayer;
     private Object playToken = new Object();
     private boolean historyRecorded;
+    private java.util.List<Song> playQueue = java.util.List.of();
+    private int queueIndex = -1;
 
     public PlaybackService(AudioCacheService cacheService, HistoryService historyService) {
         this.cacheService = Objects.requireNonNull(cacheService, "cacheService");
@@ -353,13 +356,30 @@ class PlaybackService {
      * STOPPED/COMPLETED/ERROR for the same song reloads/restarts from the beginning.
      */
     public void play(Song song) {
+        playQueue = java.util.List.of();
+        queueIndex = -1;
+        startTrack(song, false);
+    }
+
+    /** Play a queue in order, advancing automatically when a track completes. */
+    public void playQueue(java.util.List<Song> songs, int startIndex) {
+        if (songs == null || songs.isEmpty()) {
+            fail("No tracks to play. Generate a journey first.");
+            return;
+        }
+        playQueue = java.util.List.copyOf(songs);
+        queueIndex = Math.max(0, Math.min(startIndex, playQueue.size() - 1));
+        startTrack(playQueue.get(queueIndex), true);
+    }
+
+    private void startTrack(Song song, boolean forceReload) {
         if (song == null) {
             fail("No track selected. Choose a song, then press Play.");
             return;
         }
         PlaybackState s = state.get();
         boolean sameSong = song.equals(currentSong.get());
-        if (sameSong) {
+        if (!forceReload && sameSong) {
             if (s == PlaybackState.PREPARING || s == PlaybackState.PLAYING) return; // duplicate Play
             if (s == PlaybackState.PAUSED) { resume(); return; }
             if (s == PlaybackState.READY && mediaPlayer != null) { mediaPlayer.play(); return; }
@@ -423,6 +443,8 @@ class PlaybackService {
     /** Stop: invalidate pending preparation, dispose the player, reset position, publish STOPPED. */
     public void stop() {
         playToken = new Object(); // stale cache/media callbacks now no-op
+        playQueue = java.util.List.of();
+        queueIndex = -1;
         disposePlayer();
         currentTime.set(Duration.ZERO);
         errorMessage.set(null);
@@ -447,6 +469,9 @@ class PlaybackService {
     /** Release all media resources. Call on application close. */
     public void dispose() {
         playToken = new Object();
+        playQueue = java.util.List.of();
+        queueIndex = -1;
+        spectrum.set(null);
         disposePlayer();
         currentSong.set(null);
         duration.set(Duration.ZERO);
@@ -463,6 +488,8 @@ class PlaybackService {
     public ObjectProperty<Duration> currentTimeProperty() { return currentTime; }
     public ObjectProperty<String> errorMessageProperty() { return errorMessage; }
     public DoubleProperty volumeProperty() { return volume; }
+    /** Latest audio spectrum magnitudes (Live Aura visualizer), or null when idle. */
+    public ObjectProperty<float[]> spectrumProperty() { return spectrum; }
     public Song getCurrentSong() { return currentSong.get(); }
     public PlaybackState getState() { return state.get(); }
     public double getVolume() { return volume.get(); }
@@ -480,6 +507,13 @@ class PlaybackService {
         MediaPlayer mp = new MediaPlayer(media);
         mediaPlayer = mp;
         mp.setVolume(clampVolume(volume.get()));
+        mp.setAudioSpectrumNumBands(32);
+        mp.setAudioSpectrumInterval(0.05);
+        mp.setAudioSpectrumListener((timestamp, numBands, magnitudes, phases) -> {
+            if (token != playToken || mediaPlayer != mp) return;
+            float[] copy = magnitudes == null ? null : magnitudes.clone();
+            Platform.runLater(() -> { if (token == playToken) spectrum.set(copy); });
+        });
 
         media.errorProperty().addListener((obs, o, n) -> {
             if (token != playToken || mediaPlayer != mp) return;
@@ -519,6 +553,11 @@ class PlaybackService {
         });
         mp.setOnEndOfMedia(() -> {
             if (token != playToken || mediaPlayer != mp) return;
+            if (queueIndex >= 0 && queueIndex + 1 < playQueue.size()) {
+                queueIndex++;
+                startTrack(playQueue.get(queueIndex), true);
+                return;
+            }
             Duration d = duration.get();
             if (d != null && !d.equals(Duration.UNKNOWN)) currentTime.set(d);
             state.set(PlaybackState.COMPLETED);
@@ -1526,7 +1565,27 @@ public static final class DemoAudioGenerator {
             new Spec("sunrise-happy.wav", 0.28, seq(523.25, 587.33, 659.25, 783.99, 659.25, 587.33, 523.25, 587.33,
                     659.25, 659.25, 587.33, 523.25, 587.33, 659.25, 783.99, 1046.50,
                     783.99, 659.25, 587.33, 659.25, 523.25, 587.33, 659.25, 587.33,
-                    523.25, 440.00, 523.25, 659.25, 587.33, 523.25, 440.00, 523.25))
+                    523.25, 440.00, 523.25, 659.25, 587.33, 523.25, 440.00, 523.25)),
+            new Spec("morning-stillness.wav", 0.58, seq(220.00, 196.00, 174.61, 196.00, 220.00, 246.94, 220.00, 196.00,
+                    174.61, 196.00, 220.00, 261.63, 220.00, 196.00, 174.61, 146.83,
+                    174.61, 196.00, 220.00, 261.63, 246.94, 220.00, 196.00, 174.61,
+                    196.00, 220.00, 196.00, 174.61, 146.83, 174.61, 196.00, 220.00)),
+            new Spec("midnight-strings.wav", 0.62, seq(220.00, 261.63, 329.63, 440.00, 329.63, 261.63, 220.00, 261.63,
+                    246.94, 293.66, 392.00, 493.88, 392.00, 293.66, 246.94, 220.00,
+                    220.00, 261.63, 329.63, 440.00, 523.25, 440.00, 329.63, 261.63,
+                    246.94, 220.00, 196.00, 220.00, 246.94, 293.66, 220.00, 220.00)),
+            new Spec("deep-work.wav", 0.50, seq(196.00, 196.00, 220.00, 196.00, 246.94, 196.00, 220.00, 246.94,
+                    196.00, 196.00, 220.00, 196.00, 261.63, 246.94, 220.00, 196.00,
+                    174.61, 174.61, 196.00, 174.61, 220.00, 196.00, 246.94, 220.00,
+                    196.00, 196.00, 220.00, 246.94, 293.66, 246.94, 220.00, 196.00)),
+            new Spec("bright-skyline.wav", 0.26, seq(659.25, 783.99, 659.25, 523.25, 587.33, 659.25, 783.99, 880.00,
+                    783.99, 659.25, 587.33, 659.25, 523.25, 587.33, 659.25, 523.25,
+                    440.00, 523.25, 659.25, 783.99, 1046.50, 783.99, 659.25, 587.33,
+                    659.25, 783.99, 880.00, 783.99, 659.25, 587.33, 523.25, 587.33)),
+            new Spec("turbo-drive.wav", 0.20, seq(440.00, 659.25, 440.00, 783.99, 440.00, 659.25, 880.00, 659.25,
+                    523.25, 783.99, 523.25, 880.00, 659.25, 523.25, 587.33, 440.00,
+                    392.00, 587.33, 392.00, 739.99, 493.88, 392.00, 587.33, 392.00,
+                    440.00, 659.25, 880.00, 1046.50, 880.00, 659.25, 440.00, 659.25))
     );
 
     private static List<double[]> seq(double... freqs) {
@@ -1601,8 +1660,8 @@ public static final class DemoAudioGenerator {
 /**
  * Built-in demo queue. {@code PlayerView.setQueue(...)} accepts any queue of songs.
  *
- * <p>The four entries deliberately exercise the theme priority rules:
- * non-obvious themeKeys (calm/energetic/focus/happy) win over genre/moods.
+ * <p>Two tracks per mood (calm, focus, happy, energetic) plus one classical track,
+ * so Mood Journey can move audibly between moods offline.
  */
 public static final class DemoCatalog {
 
@@ -1643,6 +1702,51 @@ public static final class DemoCatalog {
                         .themeKey("happy")
                         .sourceFileName("sunrise-happy.wav")
                         .localCachePath(audioDir.resolve("sunrise-happy.wav").toString())
+                        .licenseAttribution("Demo tone generated locally by AURA — royalty-free, no external audio")
+                        .downloadPermitted(true).cacheStatus(CacheStatus.CACHED)
+                        .build(),
+                Song.builder("demo-calm-05", "Morning Stillness")
+                        .artist("AURA Demo Ensemble").albumOrCollection("Soundspace Demos")
+                        .genre("Ambient").mood("Calm").mood("Focus")
+                        .themeKey("calm")
+                        .sourceFileName("morning-stillness.wav")
+                        .localCachePath(audioDir.resolve("morning-stillness.wav").toString())
+                        .licenseAttribution("Demo tone generated locally by AURA — royalty-free, no external audio")
+                        .downloadPermitted(true).cacheStatus(CacheStatus.CACHED)
+                        .build(),
+                Song.builder("demo-classical-06", "Midnight Strings")
+                        .artist("AURA Demo Ensemble").albumOrCollection("Soundspace Demos")
+                        .genre("Classical").mood("Classical").mood("Calm")
+                        .themeKey("classical")
+                        .sourceFileName("midnight-strings.wav")
+                        .localCachePath(audioDir.resolve("midnight-strings.wav").toString())
+                        .licenseAttribution("Demo tone generated locally by AURA — royalty-free, no external audio")
+                        .downloadPermitted(true).cacheStatus(CacheStatus.CACHED)
+                        .build(),
+                Song.builder("demo-focus-07", "Deep Work")
+                        .artist("AURA Demo Ensemble").albumOrCollection("Soundspace Demos")
+                        .genre("Ambient").mood("Focus")
+                        .themeKey("focus")
+                        .sourceFileName("deep-work.wav")
+                        .localCachePath(audioDir.resolve("deep-work.wav").toString())
+                        .licenseAttribution("Demo tone generated locally by AURA — royalty-free, no external audio")
+                        .downloadPermitted(true).cacheStatus(CacheStatus.CACHED)
+                        .build(),
+                Song.builder("demo-happy-08", "Bright Skyline")
+                        .artist("AURA Demo Ensemble").albumOrCollection("Soundspace Demos")
+                        .genre("Pop").mood("Happy").mood("Energetic")
+                        .themeKey("happy")
+                        .sourceFileName("bright-skyline.wav")
+                        .localCachePath(audioDir.resolve("bright-skyline.wav").toString())
+                        .licenseAttribution("Demo tone generated locally by AURA — royalty-free, no external audio")
+                        .downloadPermitted(true).cacheStatus(CacheStatus.CACHED)
+                        .build(),
+                Song.builder("demo-energetic-09", "Turbo Drive")
+                        .artist("AURA Demo Ensemble").albumOrCollection("Soundspace Demos")
+                        .genre("Dance").mood("Energetic").mood("Happy")
+                        .themeKey("energetic")
+                        .sourceFileName("turbo-drive.wav")
+                        .localCachePath(audioDir.resolve("turbo-drive.wav").toString())
                         .licenseAttribution("Demo tone generated locally by AURA — royalty-free, no external audio")
                         .downloadPermitted(true).cacheStatus(CacheStatus.CACHED)
                         .build()

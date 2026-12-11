@@ -183,7 +183,7 @@ class SongAndDemoTest {
     @Test void demoWavsAreGeneratedAndNonTrivial(@TempDir Path tmp) throws Exception {
         Path dir = tmp.resolve("demo");
         List<Path> files = PlayerView.DemoAudioGenerator.generateAll(dir);
-        assertEquals(4, files.size());
+        assertEquals(9, files.size());
         for (Path f : files) {
             assertTrue(Files.isRegularFile(f), f.toString());
             // 22050 Hz * 2 bytes/sample * ~8s minimum -> comfortably above header-only
@@ -199,11 +199,16 @@ class SongAndDemoTest {
     @Test void demoCatalogCoversThemesAndPointsAtFiles(@TempDir Path tmp) throws Exception {
         PlayerView.DemoAudioGenerator.generateAll(tmp);
         List<Song> songs = PlayerView.DemoCatalog.songs(tmp);
-        assertEquals(4, songs.size());
+        assertEquals(9, songs.size());
         assertEquals("calm", songs.get(0).getThemeKey());
         assertEquals("energetic", songs.get(1).getThemeKey());
         assertEquals("focus", songs.get(2).getThemeKey());
         assertEquals("happy", songs.get(3).getThemeKey());
+        assertEquals("calm", songs.get(4).getThemeKey());
+        assertEquals("classical", songs.get(5).getThemeKey());
+        assertEquals("focus", songs.get(6).getThemeKey());
+        assertEquals("happy", songs.get(7).getThemeKey());
+        assertEquals("energetic", songs.get(8).getThemeKey());
         for (Song s : songs) assertTrue(Files.isRegularFile(Path.of(s.getLocalCachePath())), s.getTitle());
     }
 }
