@@ -305,4 +305,71 @@ class PlaybackIntegrationTest {
             themes.detach();
         }
     }
+
+    @Test
+    void queueAutoAdvancesOnCompletion() throws Exception {
+        Path tmp = Files.createTempDirectory("aura-it-queue-");
+        PlayerView.DemoAudioGenerator.generateAll(tmp.resolve("audio"));
+        List<Song> all = PlayerView.DemoCatalog.songs(tmp.resolve("audio"));
+        Song first = all.stream().filter(s -> s.getId().equals("demo-energetic-09")).findFirst().orElseThrow();
+        Song second = all.stream().filter(s -> s.getId().equals("demo-happy-08")).findFirst().orElseThrow();
+        PlaybackService svc = new PlaybackService(new FileAudioCacheService(tmp.resolve("cache")), (s, p) -> { });
+        try {
+            onFx(() -> svc.playQueue(List.of(first, second), 0));
+            awaitState(svc, PlaybackState.PLAYING, 15);
+            assertEquals(first, svc.getCurrentSong());
+            CountDownLatch advanced = new CountDownLatch(1);
+            ChangeListener<Song> listener = (obs, o, n) -> { if (second.equals(n)) advanced.countDown(); };
+            svc.currentSongProperty().addListener(listener);
+            try {
+                boolean ok = advanced.await(25, TimeUnit.SECONDS);
+                assertTrue(ok, "queue did not advance after first track completed (current=" + svc.getCurrentSong() + ")");
+            } finally {
+                svc.currentSongProperty().removeListener(listener);
+            }
+            assertEquals(second, svc.getCurrentSong());
+            awaitState(svc, PlaybackState.PLAYING, 10);
+        } finally {
+            onFx(svc::dispose);
+        }
+    }
+}
+
+class MoodJourneyTest {
+
+    private final List<Song> catalogue = PlayerView.DemoCatalog.songs(Path.of("audio", "demo"));
+
+    @Test void journeyMovesFromStartToTargetMood() {
+        var journey = MoodJourneyView.buildJourney(catalogue, "Calm", "Energetic", 6);
+        assertEquals(6, journey.size());
+        assertEquals("calm", journey.get(0).song().getThemeKey());
+        assertEquals("energetic", journey.get(5).song().getThemeKey());
+        assertTrue(journey.get(0).reason().contains("Step 1 of 6"), journey.get(0).reason());
+        assertTrue(journey.get(0).reason().contains("energy rising"), journey.get(0).reason());
+        for (var item : journey) {
+            assertFalse(item.reason().isBlank());
+            assertNotNull(item.song());
+        }
+    }
+
+    @Test void journeyReverseDirectionEasesEnergy() {
+        var journey = MoodJourneyView.buildJourney(catalogue, "Energetic", "Calm", 6);
+        assertEquals("energetic", journey.get(0).song().getThemeKey());
+        assertEquals("calm", journey.get(5).song().getThemeKey());
+        assertTrue(journey.get(0).reason().contains("energy easing"), journey.get(0).reason());
+    }
+
+    @Test void sameMoodJourneyStaysSteady() {
+        var journey = MoodJourneyView.buildJourney(catalogue, "Happy", "Happy", 4);
+        assertEquals(4, journey.size());
+        for (var item : journey) {
+            assertEquals("happy", item.song().getThemeKey());
+            assertTrue(item.reason().contains("Staying with Happy"), item.reason());
+        }
+    }
+
+    @Test void emptyCatalogueGivesEmptyJourney() {
+        assertTrue(MoodJourneyView.buildJourney(List.of(), "Calm", "Happy", 6).isEmpty());
+        assertTrue(MoodJourneyView.buildJourney(catalogue, "Calm", "Happy", 0).isEmpty());
+    }
 }

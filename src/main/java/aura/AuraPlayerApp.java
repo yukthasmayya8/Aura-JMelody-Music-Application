@@ -99,27 +99,56 @@ public class AuraPlayerApp extends Application {
         // 3) Player UI (reusable view)
         PlayerView playerView = new PlayerView(playbackService, themeController);
         playerView.setQueue(queue);
+        playerView.setLibraryService(libraryService);
 
-        BorderPane root = new BorderPane(playerView);
-
-        // 4) My Library (Member 3) - favourites + recently played
-        LibraryView libraryView = new LibraryView(libraryService, historyService, playbackService, () -> root.setCenter(playerView));
+        // 4) Pages: Player, Mood Journey, My Library (one shared PlaybackService)
+        Runnable[] showPlayer = { () -> { } };
+        LibraryView libraryView = new LibraryView(libraryService, historyService, playbackService, () -> showPlayer[0].run());
+        MoodJourneyView journeyView = new MoodJourneyView(queue, playbackService, playerView, () -> showPlayer[0].run());
         playbackService.stateProperty().addListener((obs, o, n) -> {
             if (n == PlaybackState.PLAYING) {
                 Platform.runLater(libraryView::refresh);
             }
         });
 
-        Button homeBtn = new Button("Player");
+        javafx.scene.layout.StackPane pages = new javafx.scene.layout.StackPane(playerView, journeyView, libraryView);
+        Button playerBtn = new Button("Player");
+        Button journeyBtn = new Button("Mood Journey");
         Button libraryBtn = new Button("My Library");
-        homeBtn.setStyle("-fx-font-weight: bold; -fx-background-radius: 16; -fx-padding: 6 14 6 14;");
-        libraryBtn.setStyle("-fx-font-weight: bold; -fx-background-radius: 16; -fx-padding: 6 14 6 14;");
-        homeBtn.setOnAction(e -> root.setCenter(playerView));
-        libraryBtn.setOnAction(e -> { libraryView.refresh(); root.setCenter(libraryView); });
-        javafx.scene.layout.HBox nav = new javafx.scene.layout.HBox(10, homeBtn, libraryBtn);
-        nav.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-        nav.setPadding(new Insets(10, 16, 6, 16));
-        nav.setStyle("-fx-background-color: #0b1026;");
+        Button[] navButtons = { playerBtn, journeyBtn, libraryBtn };
+        java.util.function.IntConsumer showPage = idx -> {
+            for (int i = 0; i < pages.getChildren().size(); i++) {
+                pages.getChildren().get(i).setVisible(i == idx);
+            }
+            for (int i = 0; i < navButtons.length; i++) {
+                boolean active = i == idx;
+                navButtons[i].setStyle("-fx-font-weight: bold; -fx-background-radius: 12; -fx-padding: 10 14 10 14;"
+                        + "-fx-background-color: " + (active ? "#22d3ee" : "rgba(255,255,255,0.10)") + ";"
+                        + "-fx-text-fill: " + (active ? "#0b1026" : "#e2e8f0") + "; -fx-cursor: hand;");
+            }
+            if (idx == 2) libraryView.refresh();
+        };
+        showPlayer[0] = () -> showPage.accept(0);
+        playerBtn.setOnAction(e -> showPage.accept(0));
+        journeyBtn.setOnAction(e -> showPage.accept(1));
+        libraryBtn.setOnAction(e -> showPage.accept(2));
+        showPage.accept(0);
+
+        Label logo = new Label("AURA");
+        logo.setFont(Font.font("Segoe UI", javafx.scene.text.FontWeight.EXTRA_BOLD, 26));
+        logo.setTextFill(Color.web("#22d3ee"));
+        Label logoSub = new Label("Your Personal Soundspace");
+        logoSub.setFont(Font.font("Segoe UI", 11));
+        logoSub.setTextFill(Color.web("#94a3b8"));
+        VBox sidebar = new VBox(10, logo, logoSub, playerBtn, journeyBtn, libraryBtn);
+        sidebar.setPrefWidth(190);
+        sidebar.setPadding(new Insets(20, 16, 16, 16));
+        sidebar.setStyle("-fx-background-color: rgba(255,255,255,0.04);"
+                + "-fx-border-color: rgba(255,255,255,0.10); -fx-border-width: 0 1 0 0;");
+
+        BorderPane root = new BorderPane();
+        root.setLeft(sidebar);
+        root.setCenter(pages);
 
         Label footer = new Label("JavaFX MediaPlayer - Real playback - Playback-synchronised themes");
         footer.setFont(Font.font("Segoe UI", 11));
@@ -128,14 +157,13 @@ public class AuraPlayerApp extends Application {
         VBox footerBox = new VBox(footer);
         footerBox.setAlignment(javafx.geometry.Pos.CENTER);
         footerBox.setPadding(new Insets(2, 0, 8, 0));
-        root.setTop(nav);
         root.setBottom(footerBox);
         root.setStyle("-fx-background-color: #0b1026;");
 
-        Scene scene = new Scene(root, 900, 700);
+        Scene scene = new Scene(root, 980, 730);
         stage.setScene(scene);
         stage.setTitle("AURA — Your Personal Soundspace");
-        stage.setMinWidth(720);
+        stage.setMinWidth(860);
         stage.setMinHeight(620);
         stage.centerOnScreen();
 
@@ -1023,6 +1051,11 @@ class PlayerView extends StackPane {
     private final Button playPauseButton = new Button("Play");
     private final Button stopButton = new Button("Stop");
     private final Button nextButton = new Button("Next");
+    private final Button favButton = new Button("♡");
+    private final javafx.scene.canvas.Canvas visualizer = new javafx.scene.canvas.Canvas(540, 64);
+    private LibraryService libraryService;
+    private String accentHex = "#22d3ee";
+    private float[] lastSpectrum;
     private final Slider volumeSlider = new Slider(0, 100, 80);
     private final Label volumeLabel = new Label("80%");
     private final Label messageLabel = new Label("");
@@ -1144,11 +1177,14 @@ class PlayerView extends StackPane {
         styleSecondaryButton(prevButton);
         styleSecondaryButton(stopButton);
         styleSecondaryButton(nextButton);
+        styleSecondaryButton(favButton);
+        favButton.setMinWidth(52);
+        favButton.setFont(Font.font("Segoe UI", FontWeight.BOLD, 16));
         playPauseButton.setFont(Font.font("Segoe UI", FontWeight.EXTRA_BOLD, 16));
         playPauseButton.setMinWidth(132);
         playPauseButton.setMinHeight(46);
         stylePrimaryButton(playPauseButton, "#22d3ee", "#0b1026");
-        HBox controlsRow = new HBox(12, prevButton, playPauseButton, stopButton, nextButton);
+        HBox controlsRow = new HBox(12, prevButton, playPauseButton, stopButton, nextButton, favButton);
         controlsRow.setAlignment(Pos.CENTER);
 
         Label volCaption = new Label("Volume");
@@ -1179,8 +1215,15 @@ class PlayerView extends StackPane {
         hint.setMaxWidth(520);
         hint.setPrefWidth(520);
 
+        Label liveLabel = new Label("Live Aura");
+        liveLabel.setFont(Font.font("Segoe UI", FontWeight.SEMI_BOLD, 11));
+        liveLabel.setTextFill(Color.web("#94a3b8"));
+        VBox visualizerBox = new VBox(2, liveLabel, visualizer);
+        visualizerBox.setAlignment(Pos.CENTER);
+        drawVisualizer(null);
+
         VBox card = new VBox(9, artworkStack, titleLabel, artistLabel, albumLabel,
-                statusRow, themeCaption, progressRow, controlsRow, volumeRow, messageLabel, hint);
+                statusRow, themeCaption, visualizerBox, progressRow, controlsRow, volumeRow, messageLabel, hint);
         card.setAlignment(Pos.CENTER);
         card.setMaxWidth(660);
         card.setPadding(new Insets(16, 28, 14, 28));
@@ -1279,6 +1322,15 @@ class PlayerView extends StackPane {
         });
 
         themeController.currentThemeProperty().addListener((obs, o, n) -> applyTheme(n));
+
+        favButton.setOnAction(e -> {
+            Song s = displaySong.get();
+            if (libraryService == null || s == null) return;
+            if (libraryService.isFavourite(s)) libraryService.removeFavourite(s.getId());
+            else libraryService.addFavourite(s);
+            updateFavouriteButton();
+        });
+        service.spectrumProperty().addListener((obs, o, n) -> drawVisualizer(n));
     }
 
     // ---------------------------------------------------------------- actions
@@ -1384,6 +1436,7 @@ class PlayerView extends StackPane {
         boolean queueNav = !queue.isEmpty() && queue.size() > 1;
         prevButton.setDisable(!queueNav);
         nextButton.setDisable(!queueNav);
+        updateFavouriteButton();
     }
 
     private void updateTrackDisplay(Song song) {
@@ -1455,6 +1508,8 @@ class PlayerView extends StackPane {
             fade.play();
         }
         String accent = toHex(theme.getAccentColor());
+        accentHex = accent;
+        drawVisualizer(lastSpectrum);
         stylePrimaryButton(playPauseButton, accent, "#0b1026");
         statusPill.setStyle("-fx-background-color: " + accent + "; -fx-background-radius: 12; -fx-padding: 4 14 4 14;");
         placeholderRect.setFill(theme.getMidColor());
@@ -1496,6 +1551,37 @@ class PlayerView extends StackPane {
     }
 
     // ------------------------------------------------------------------ styles
+
+    /** Supplies the library used by the favourite (heart) button. */
+    public void setLibraryService(LibraryService libraryService) {
+        this.libraryService = libraryService;
+        updateFavouriteButton();
+    }
+
+    private void updateFavouriteButton() {
+        Song s = displaySong.get();
+        boolean fav = libraryService != null && s != null && libraryService.isFavourite(s);
+        favButton.setText(fav ? "♥" : "♡");
+        favButton.setDisable(libraryService == null || s == null);
+    }
+
+    /** Live Aura visualizer: bars drawn from the latest spectrum magnitudes (dB scale). */
+    private void drawVisualizer(float[] magnitudes) {
+        lastSpectrum = magnitudes;
+        var gc = visualizer.getGraphicsContext2D();
+        double w = visualizer.getWidth(), h = visualizer.getHeight();
+        gc.clearRect(0, 0, w, h);
+        gc.setFill(Color.web(accentHex));
+        int bars = 28;
+        double gap = 4;
+        double bw = (w - gap * (bars - 1)) / bars;
+        for (int i = 0; i < bars; i++) {
+            float m = magnitudes != null && i < magnitudes.length ? magnitudes[i] : -60f;
+            double norm = Math.max(0.0, Math.min(1.0, (m + 60.0) / 60.0));
+            double bh = 5 + norm * (h - 10);
+            gc.fillRoundRect(i * (bw + gap), h - bh, bw, bh, 6, 6);
+        }
+    }
 
     private void stylePrimaryButton(Button b, String bg, String fg) {
         b.setStyle("-fx-background-color: " + bg + "; -fx-text-fill: " + fg
@@ -1753,4 +1839,162 @@ public static final class DemoCatalog {
         );
     }
 }
+}
+
+/**
+ * Mood Journey: builds a short queue that moves gradually from a start mood
+ * to a target mood, with a one-line reason per song. Uses only the built-in
+ * offline demo catalogue; playback uses the one shared PlaybackService.
+ */
+class MoodJourneyView extends VBox {
+
+    record JourneyItem(Song song, String reason) {}
+
+    static final List<String> MOOD_PATH = List.of("Calm", "Classical", "Focus", "Happy", "Energetic");
+
+    private final List<Song> catalogue;
+    private final PlaybackService service;
+    private final PlayerView playerView;
+    private final Runnable showPlayer;
+    private final ComboBox<String> startBox = new ComboBox<>();
+    private final ComboBox<String> targetBox = new ComboBox<>();
+    private final ListView<JourneyItem> listView = new ListView<>();
+    private final Button generateButton = new Button("Generate Journey");
+    private final Button playButton = new Button("Play Journey");
+    private List<JourneyItem> journey = List.of();
+
+    MoodJourneyView(List<Song> catalogue, PlaybackService service, PlayerView playerView, Runnable showPlayer) {
+        this.catalogue = catalogue;
+        this.service = service;
+        this.playerView = playerView;
+        this.showPlayer = showPlayer;
+
+        startBox.getItems().addAll(MOOD_PATH);
+        startBox.setValue("Calm");
+        targetBox.getItems().addAll(MOOD_PATH);
+        targetBox.setValue("Energetic");
+        String comboStyle = "-fx-background-color: rgba(255,255,255,0.12); -fx-background-radius: 10;"
+                + "-fx-text-fill: #e2e8f0; -fx-padding: 6 10 6 10;";
+        startBox.setStyle(comboStyle);
+        targetBox.setStyle(comboStyle);
+        startBox.setButtonCell(new ListCell<>() {
+            @Override protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty || item == null ? null : item);
+                setTextFill(Color.web("#e2e8f0"));
+            }
+        });
+        targetBox.setButtonCell(new ListCell<>() {
+            @Override protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty || item == null ? null : item);
+                setTextFill(Color.web("#e2e8f0"));
+            }
+        });
+
+        String btnStyle = "-fx-font-weight: bold; -fx-background-radius: 14; -fx-padding: 10 18 10 18;"
+                + "-fx-background-color: rgba(255,255,255,0.12); -fx-text-fill: #e2e8f0; -fx-cursor: hand;";
+        generateButton.setStyle(btnStyle);
+        playButton.setStyle("-fx-font-weight: bold; -fx-background-radius: 14; -fx-padding: 10 18 10 18;"
+                + "-fx-background-color: #22d3ee; -fx-text-fill: #0b1026; -fx-cursor: hand;");
+        playButton.setDisable(true);
+        generateButton.setOnAction(e -> generate());
+        playButton.setOnAction(e -> playFrom(0));
+
+        listView.setCellFactory(lv -> new ListCell<>() {
+            @Override protected void updateItem(JourneyItem item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty || item == null ? null : "♪ " + item.song() + "  ·  " + item.reason());
+                setTextFill(Color.web(isSelected() ? "#0b1026" : "#e2e8f0"));
+            }
+        });
+        listView.setFixedCellSize(36);
+        listView.setPrefHeight(258);
+        listView.setStyle("-fx-background-color: rgba(255,255,255,0.08); -fx-background-radius: 12;"
+                + "-fx-control-inner-background: #0f172a;");
+        listView.setOnMouseClicked(e -> {
+            if (e.getClickCount() == 2 && listView.getSelectionModel().getSelectedIndex() >= 0) {
+                playFrom(listView.getSelectionModel().getSelectedIndex());
+            }
+        });
+
+        Label title = new Label("Mood Journey");
+        title.setFont(Font.font("Segoe UI", FontWeight.EXTRA_BOLD, 26));
+        title.setTextFill(Color.WHITE);
+        Label subtitle = new Label("Pick a start and target mood — AURA builds a short queue that moves between them.");
+        subtitle.setFont(Font.font("Segoe UI", 13));
+        subtitle.setTextFill(Color.web("#94a3b8"));
+        subtitle.setWrapText(true);
+        Label fromLabel = new Label("From");
+        fromLabel.setFont(Font.font("Segoe UI", FontWeight.SEMI_BOLD, 13));
+        fromLabel.setTextFill(Color.web("#e2e8f0"));
+        Label toLabel = new Label("To");
+        toLabel.setFont(Font.font("Segoe UI", FontWeight.SEMI_BOLD, 13));
+        toLabel.setTextFill(Color.web("#e2e8f0"));
+        HBox pickRow = new HBox(10, fromLabel, startBox, toLabel, targetBox);
+        pickRow.setAlignment(Pos.CENTER_LEFT);
+        HBox buttonRow = new HBox(10, generateButton, playButton);
+        buttonRow.setAlignment(Pos.CENTER_LEFT);
+
+        getChildren().addAll(title, subtitle, pickRow, buttonRow, listView);
+        setSpacing(14);
+        setPadding(new Insets(26, 30, 20, 30));
+        setMaxWidth(800);
+        setAlignment(Pos.TOP_CENTER);
+    }
+
+    private void generate() {
+        journey = buildJourney(catalogue, startBox.getValue(), targetBox.getValue(), 6);
+        listView.getItems().setAll(journey);
+        playButton.setDisable(journey.isEmpty());
+        if (!journey.isEmpty()) listView.getSelectionModel().select(0);
+    }
+
+    private void playFrom(int index) {
+        if (journey.isEmpty()) return;
+        List<Song> songs = journey.stream().map(JourneyItem::song).toList();
+        playerView.setQueue(songs);
+        service.playQueue(songs, Math.max(0, Math.min(index, songs.size() - 1)));
+        showPlayer.run();
+    }
+
+    /** Pure journey builder (unit-tested): interpolates moods along MOOD_PATH. */
+    static List<JourneyItem> buildJourney(List<Song> catalogue, String startMood, String targetMood, int count) {
+        if (catalogue == null || catalogue.isEmpty() || count < 1) return List.of();
+        int s = moodIndex(startMood);
+        int t = moodIndex(targetMood);
+        if (s < 0) s = 0;
+        if (t < 0) t = MOOD_PATH.size() - 1;
+        String startName = MOOD_PATH.get(s);
+        String targetName = MOOD_PATH.get(t);
+        java.util.Map<String, Integer> variant = new java.util.HashMap<>();
+        List<JourneyItem> out = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            double pos = count == 1 ? s : s + (t - s) * (double) i / (count - 1);
+            String mood = MOOD_PATH.get((int) Math.round(pos));
+            List<Song> pool = catalogue.stream()
+                    .filter(song -> mood.equalsIgnoreCase(song.getThemeKey()))
+                    .toList();
+            if (pool.isEmpty()) pool = catalogue;
+            int v = variant.merge(mood, 1, Integer::sum) - 1;
+            Song song = pool.get(v % pool.size());
+            String reason;
+            if (s == t) {
+                reason = "Staying with " + mood + " — steady energy throughout";
+            } else {
+                reason = "Step " + (i + 1) + " of " + count + " · " + startName + " → " + targetName
+                        + " — " + (t > s ? "energy rising" : "energy easing") + " (" + mood + ")";
+            }
+            out.add(new JourneyItem(song, reason));
+        }
+        return List.copyOf(out);
+    }
+
+    private static int moodIndex(String mood) {
+        if (mood == null) return -1;
+        for (int i = 0; i < MOOD_PATH.size(); i++) {
+            if (MOOD_PATH.get(i).equalsIgnoreCase(mood.strip())) return i;
+        }
+        return -1;
+    }
 }
