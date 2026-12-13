@@ -366,6 +366,13 @@ class PlaybackService {
     private boolean historyRecorded;
     private java.util.List<Song> playQueue = java.util.List.of();
     private int queueIndex = -1;
+    private final javafx.beans.property.IntegerProperty queueIndexProp = new javafx.beans.property.SimpleIntegerProperty(-1);
+    private final javafx.beans.property.IntegerProperty queueSizeProp = new javafx.beans.property.SimpleIntegerProperty(0);
+
+    private void publishQueueState() {
+        queueIndexProp.set(queueIndex);
+        queueSizeProp.set(playQueue.size());
+    }
 
     public PlaybackService(AudioCacheService cacheService, HistoryService historyService) {
         this.cacheService = Objects.requireNonNull(cacheService, "cacheService");
@@ -386,6 +393,7 @@ class PlaybackService {
     public void play(Song song) {
         playQueue = java.util.List.of();
         queueIndex = -1;
+        publishQueueState();
         startTrack(song, false);
     }
 
@@ -397,6 +405,7 @@ class PlaybackService {
         }
         playQueue = java.util.List.copyOf(songs);
         queueIndex = Math.max(0, Math.min(startIndex, playQueue.size() - 1));
+        publishQueueState();
         startTrack(playQueue.get(queueIndex), true);
     }
 
@@ -473,6 +482,7 @@ class PlaybackService {
         playToken = new Object(); // stale cache/media callbacks now no-op
         playQueue = java.util.List.of();
         queueIndex = -1;
+        publishQueueState();
         disposePlayer();
         currentTime.set(Duration.ZERO);
         errorMessage.set(null);
@@ -499,6 +509,7 @@ class PlaybackService {
         playToken = new Object();
         playQueue = java.util.List.of();
         queueIndex = -1;
+        publishQueueState();
         spectrum.set(null);
         disposePlayer();
         currentSong.set(null);
@@ -518,6 +529,11 @@ class PlaybackService {
     public DoubleProperty volumeProperty() { return volume; }
     /** Latest audio spectrum magnitudes (Live Aura visualizer), or null when idle. */
     public ObjectProperty<float[]> spectrumProperty() { return spectrum; }
+    /** Current queue position (-1 when not playing a queue); for the journey indicator. */
+    public javafx.beans.property.IntegerProperty queueIndexProperty() { return queueIndexProp; }
+    public javafx.beans.property.IntegerProperty queueSizeProperty() { return queueSizeProp; }
+    public int getQueueIndex() { return queueIndex; }
+    public int getQueueSize() { return playQueue.size(); }
     public Song getCurrentSong() { return currentSong.get(); }
     public PlaybackState getState() { return state.get(); }
     public double getVolume() { return volume.get(); }
@@ -583,6 +599,7 @@ class PlaybackService {
             if (token != playToken || mediaPlayer != mp) return;
             if (queueIndex >= 0 && queueIndex + 1 < playQueue.size()) {
                 queueIndex++;
+                publishQueueState();
                 startTrack(playQueue.get(queueIndex), true);
                 return;
             }
@@ -871,17 +888,17 @@ class DefaultThemeService implements ThemeService {
 
     public DefaultThemeService() {
         put(new Theme("calm", "Calm",
-                Color.web("#081a3d"), Color.web("#0a2a5e"), Color.web("#123b7a"), Color.web("#7dd3fc"), ""));
+                Color.web("#0a1f4d"), Color.web("#1256a8"), Color.web("#1f83d8"), Color.web("#7dd3fc"), ""));
         put(new Theme("classical", "Classical",
-                Color.web("#0a0f24"), Color.web("#101a3d"), Color.web("#1d2951"), Color.web("#f5c97b"), ""));
+                Color.web("#17102e"), Color.web("#2c1c5c"), Color.web("#4c2a85"), Color.web("#f5c97b"), ""));
         put(new Theme("focus", "Focus",
-                Color.web("#04191d"), Color.web("#062a2e"), Color.web("#0f3d3e"), Color.web("#2dd4bf"), ""));
+                Color.web("#03251f"), Color.web("#065f52"), Color.web("#0d9488"), Color.web("#5eead4"), ""));
         put(new Theme("happy", "Happy",
-                Color.web("#170a33"), Color.web("#2b1055"), Color.web("#1d4ed8"), Color.web("#f0abfc"), ""));
+                Color.web("#3b0764"), Color.web("#7c3aed"), Color.web("#2563eb"), Color.web("#f0abfc"), ""));
         put(new Theme("energetic", "Energetic",
-                Color.web("#12082e"), Color.web("#1e1b4b"), Color.web("#4c1d95"), Color.web("#a78bfa"), ""));
+                Color.web("#2e1065"), Color.web("#6d28d9"), Color.web("#c026d3"), Color.web("#e879f9"), ""));
         put(new Theme("pop", "Pop",
-                Color.web("#071224"), Color.web("#0f172a"), Color.web("#155e75"), Color.web("#22d3ee"), ""));
+                Color.web("#082f49"), Color.web("#0e7490"), Color.web("#06b6d4"), Color.web("#67e8f9"), ""));
         put(new Theme("default", "Default",
                 Color.web("#070b18"), Color.web("#0b1026"), Color.web("#111827"), Color.web("#22d3ee"), ""));
         // Aliases point at the same Theme objects (identical colours).
@@ -1055,6 +1072,8 @@ class PlayerView extends StackPane {
     private final javafx.scene.canvas.Canvas visualizer = new javafx.scene.canvas.Canvas(540, 64);
     private LibraryService libraryService;
     private String accentHex = "#22d3ee";
+    private VBox playerCard;
+    private final Label journeyLabel = new Label("");
     private float[] lastSpectrum;
     private final Slider volumeSlider = new Slider(0, 100, 80);
     private final Label volumeLabel = new Label("80%");
@@ -1159,6 +1178,12 @@ class PlayerView extends StackPane {
         themeCaption.setAlignment(Pos.CENTER);
         themeCaption.setWrapText(true);
 
+        journeyLabel.setFont(Font.font("Segoe UI", FontWeight.BOLD, 12));
+        journeyLabel.setTextFill(Color.web("#f0abfc"));
+        journeyLabel.setAlignment(Pos.CENTER);
+        journeyLabel.setVisible(false);
+        journeyLabel.setManaged(false);
+
         preparingIndicator.setMaxSize(26, 26);
         preparingIndicator.setVisible(false);
         preparingIndicator.setManaged(false);
@@ -1223,7 +1248,8 @@ class PlayerView extends StackPane {
         drawVisualizer(null);
 
         VBox card = new VBox(9, artworkStack, titleLabel, artistLabel, albumLabel,
-                statusRow, themeCaption, visualizerBox, progressRow, controlsRow, volumeRow, messageLabel, hint);
+                statusRow, themeCaption, journeyLabel, visualizerBox, progressRow, controlsRow, volumeRow, messageLabel, hint);
+        playerCard = card;
         card.setAlignment(Pos.CENTER);
         card.setMaxWidth(660);
         card.setPadding(new Insets(16, 28, 14, 28));
@@ -1331,6 +1357,9 @@ class PlayerView extends StackPane {
             updateFavouriteButton();
         });
         service.spectrumProperty().addListener((obs, o, n) -> drawVisualizer(n));
+        service.queueIndexProperty().addListener((obs, o, n) -> updateJourneyLabel());
+        service.queueSizeProperty().addListener((obs, o, n) -> updateJourneyLabel());
+        updateJourneyLabel();
     }
 
     // ---------------------------------------------------------------- actions
@@ -1510,6 +1539,21 @@ class PlayerView extends StackPane {
         String accent = toHex(theme.getAccentColor());
         accentHex = accent;
         drawVisualizer(lastSpectrum);
+        // Tint the whole card (not just the page edges) so the mood change is
+        // unmistakable, and match the sliders to the theme accent.
+        if (playerCard != null) {
+            Color mid = theme.getMidColor();
+            Color acc = theme.getAccentColor();
+            String cardBg = String.format("rgba(%d,%d,%d,0.80)",
+                    (int) Math.round(mid.getRed() * 255), (int) Math.round(mid.getGreen() * 255), (int) Math.round(mid.getBlue() * 255));
+            String cardBorder = String.format("rgba(%d,%d,%d,0.55)",
+                    (int) Math.round(acc.getRed() * 255), (int) Math.round(acc.getGreen() * 255), (int) Math.round(acc.getBlue() * 255));
+            playerCard.setStyle("-fx-background-color: " + cardBg + "; -fx-background-radius: 26; "
+                    + "-fx-border-color: " + cardBorder + "; -fx-border-radius: 26; -fx-border-width: 1.5;");
+        }
+        seekSlider.setStyle("-fx-accent: " + accent + ";");
+        volumeSlider.setStyle("-fx-accent: " + accent + ";");
+        journeyLabel.setTextFill(Color.web(accent));
         stylePrimaryButton(playPauseButton, accent, "#0b1026");
         statusPill.setStyle("-fx-background-color: " + accent + "; -fx-background-radius: 12; -fx-padding: 4 14 4 14;");
         placeholderRect.setFill(theme.getMidColor());
@@ -1556,6 +1600,16 @@ class PlayerView extends StackPane {
     public void setLibraryService(LibraryService libraryService) {
         this.libraryService = libraryService;
         updateFavouriteButton();
+    }
+
+    /** Shows "Mood Journey · Step x of y" while a queue is playing; hidden otherwise. */
+    private void updateJourneyLabel() {
+        int idx = service.getQueueIndex();
+        int size = service.getQueueSize();
+        boolean show = idx >= 0 && size > 1;
+        journeyLabel.setText(show ? "Mood Journey · Step " + (idx + 1) + " of " + size : "");
+        journeyLabel.setVisible(show);
+        journeyLabel.setManaged(show);
     }
 
     private void updateFavouriteButton() {

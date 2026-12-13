@@ -328,6 +328,8 @@ class PlaybackIntegrationTest {
                 svc.currentSongProperty().removeListener(listener);
             }
             assertEquals(second, svc.getCurrentSong());
+            assertEquals(1, svc.getQueueIndex());
+            assertEquals(2, svc.getQueueSize());
             awaitState(svc, PlaybackState.PLAYING, 10);
         } finally {
             onFx(svc::dispose);
