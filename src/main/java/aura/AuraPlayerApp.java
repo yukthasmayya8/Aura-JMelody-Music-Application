@@ -1575,9 +1575,16 @@ class PlayerView extends StackPane {
         int bars = 28;
         double gap = 4;
         double bw = (w - gap * (bars - 1)) / bars;
+        // Auto-gain: scale from the -60 dB floor to this frame's loudest band,
+        // so quiet passages still animate. Digital silence stays honestly flat.
+        double frameMax = -60;
+        if (magnitudes != null) {
+            for (float v : magnitudes) frameMax = Math.max(frameMax, v);
+        }
+        double range = Math.max(1.0, frameMax + 60.0);
         for (int i = 0; i < bars; i++) {
             float m = magnitudes != null && i < magnitudes.length ? magnitudes[i] : -60f;
-            double norm = Math.max(0.0, Math.min(1.0, (m + 60.0) / 60.0));
+            double norm = Math.max(0.0, Math.min(1.0, (m + 60.0) / range));
             double bh = 5 + norm * (h - 10);
             gc.fillRoundRect(i * (bw + gap), h - bh, bw, bh, 6, 6);
         }
