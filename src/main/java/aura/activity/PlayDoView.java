@@ -103,6 +103,23 @@ public class PlayDoView extends VBox {
     private Button undoBtn, redoBtn, gridBtn;
     private Label sizeValue, opacityValue;
 
+    // ---- Draw Along (Phase 3) -------------------------------------------
+    private final javafx.scene.canvas.Canvas alongCanvas = new javafx.scene.canvas.Canvas(760, 300);
+    private GuidePath alongGuide = GuidePath.wave();
+    private boolean alongUiBuilt;
+    private boolean alongGuideVisible = true;
+    private double alongBpm = 100;
+    private double alongTolerance = 12;
+    private double alongActiveMs;              // playing time only — the pace waits with the music
+    private long alongLastNanos = -1;
+    private boolean alongDrawing;
+    private List<double[]> alongLive;
+    private final List<List<double[]>> alongStrokes = new ArrayList<>();
+    private javafx.animation.AnimationTimer alongTimer;
+    private final Label alongScoreLabel = new Label("");
+    private final Label alongPaceLabel = new Label("");
+    private int alongLastPct = -1;
+
     /** 28-colour palette (24+ required by the spec). */
     private static final int[] PALETTE = {
             0xFF000000, 0xFFFFFFFF, 0xFFEF4444, 0xFFF97316, 0xFFFBBF24, 0xFFEAB308,
@@ -149,6 +166,8 @@ public class PlayDoView extends VBox {
 
         Button sketchBtn = actButton("✏ Sketch Studio");
         sketchBtn.setOnAction(e -> showSketch());
+        Button alongBtn = actButton("✎ Draw Along");
+        alongBtn.setOnAction(e -> showDrawAlong());
         Button breathBtn = actButton("◉ Breathing (Calm)");
         breathBtn.setOnAction(e -> showBreathing());
         Button memoryBtn = actButton("♪ Memory Rhythm (Focus)");
@@ -159,7 +178,7 @@ public class PlayDoView extends VBox {
         autoBtn.setTextFill(Color.web("#0b1026"));
         autoBtn.setStyle("-fx-font-weight: bold; -fx-background-radius: 14; -fx-padding: 10 16 10 16; -fx-background-color: #22d3ee; -fx-cursor: hand;");
         autoBtn.setOnAction(e -> showForMood(currentMoodKey()));
-        FlowPane row = new FlowPane(10, 10, autoBtn, sketchBtn, breathBtn, memoryBtn, quizBtn);
+        FlowPane row = new FlowPane(10, 10, autoBtn, sketchBtn, alongBtn, breathBtn, memoryBtn, quizBtn);
         row.setPrefWrapLength(780);
         row.setMaxWidth(800);
 
@@ -230,6 +249,7 @@ public class PlayDoView extends VBox {
 
     private void showSketch() {
         stopBreathing();
+        stopAlong();
         sketchVisible = true;
         activityTitle.setText("Sketch Studio — tools, palette, undo/redo, save your art");
         if (!sketchUiBuilt) {
@@ -611,8 +631,306 @@ public class PlayDoView extends VBox {
         return l;
     }
 
+    // -------------------------------------------------- Draw Along (Phase 3)
+
+    private void showDrawAlong() {
+        stopBreathing();
+        sketchVisible = false;
+        activityTitle.setText("Draw Along — trace the guide at the tempo of your music");
+        if (!alongUiBuilt) {
+            alongUiBuilt = true;
+            buildAlongUi();
+        }
+        updateAlongPaceLabel();
+        renderAlong();
+        activityArea.getChildren().setAll(alongWorkspace());
+        startAlongTimer();
+    }
+
+    /** Public opener for the --activity=along demo launch flag. */
+    public void openDrawAlong() {
+        showDrawAlong();
+    }
+
+    /** Canvas handlers are attached once; the toolbar is rebuilt per visit. */
+    private void buildAlongUi() {
+        alongCanvas.setOnMousePressed(e -> {
+            alongDrawing = true;
+            alongLive = new ArrayList<>();
+            alongLive.add(new double[]{e.getX(), e.getY()});
+            renderAlong();
+        });
+        alongCanvas.setOnMouseDragged(e -> {
+            if (!alongDrawing || alongLive == null) return;
+            double[] last = alongLive.get(alongLive.size() - 1);
+            if (Math.hypot(e.getX() - last[0], e.getY() - last[1]) >= 1.5) {
+                alongLive.add(new double[]{e.getX(), e.getY()});
+                renderAlong();
+            }
+        });
+        alongCanvas.setOnMouseReleased(e -> {
+            if (!alongDrawing) return;
+            alongDrawing = false;
+            if (alongLive != null && alongLive.size() > 1) alongStrokes.add(alongLive);
+            alongLive = null;
+            alongScoreLabel.setText(""); // the drawing changed, so the old score no longer applies
+            renderAlong();
+        });
+        alongCanvas.setStyle("-fx-background-color: transparent;");
+    }
+
+    private VBox alongWorkspace() {
+        Label hint = smallLabel("Trace the glowing guide with your mouse. The pace dot only moves while the music "
+                + "is playing — set the tempo, then press “Score my trace”.");
+
+        HBox guides = new HBox(6);
+        guides.setAlignment(Pos.CENTER_LEFT);
+        String[] names = {"Wave", "Spiral", "Heart", "Star"};
+        GuidePath[] paths = {GuidePath.wave(), GuidePath.spiral(), GuidePath.heart(), GuidePath.star()};
+        for (int i = 0; i < names.length; i++) {
+            final GuidePath g = paths[i];
+            Button b = new Button(names[i]);
+            styleAlongButton(b, names[i].equals(alongGuide.getName()));
+            b.setOnAction(e -> {
+                alongGuide = g;
+                alongScoreLabel.setText(""); // a different guide invalidates the score
+                for (javafx.scene.Node n : guides.getChildren()) {
+                    if (n instanceof Button bb) styleAlongButton(bb, bb.getText().equals(alongGuide.getName()));
+                }
+                renderAlong();
+            });
+            guides.getChildren().add(b);
+        }
+
+        Button guideBtn = new Button(alongGuideVisible ? "Guide: On" : "Guide: Off");
+        styleAlongButton(guideBtn, alongGuideVisible);
+        guideBtn.setOnAction(e -> {
+            alongGuideVisible = !alongGuideVisible;
+            guideBtn.setText(alongGuideVisible ? "Guide: On" : "Guide: Off");
+            styleAlongButton(guideBtn, alongGuideVisible);
+            renderAlong();
+        });
+
+        Button clearBtn = new Button("Clear trace");
+        styleAlongButton(clearBtn, false);
+        clearBtn.setOnAction(e -> {
+            alongStrokes.clear();
+            alongLive = null;
+            alongScoreLabel.setText("");
+            renderAlong();
+        });
+
+        Button scoreBtn = new Button("Score my trace");
+        scoreBtn.setFont(Font.font("Segoe UI", FontWeight.BOLD, 13));
+        scoreBtn.setStyle("-fx-background-color: #22d3ee; -fx-text-fill: #0b1026; -fx-background-radius: 12;"
+                + " -fx-padding: 7 14 7 14; -fx-cursor: hand; -fx-font-weight: bold;");
+        scoreBtn.setOnAction(e -> scoreAlongTrace());
+
+        HBox tools = new HBox(6, guides, guideBtn, clearBtn, scoreBtn);
+        tools.setAlignment(Pos.CENTER_LEFT);
+
+        Label paceCap = smallLabel("Pace");
+        Slider paceSlider = new Slider(60, 180, alongBpm);
+        paceSlider.setPrefWidth(160);
+        paceSlider.valueProperty().addListener((obs, o, n) -> {
+            alongBpm = n.doubleValue();
+            alongLastPct = -1;
+            updateAlongPaceLabel();
+        });
+        alongPaceLabel.setFont(Font.font("Segoe UI", FontWeight.SEMI_BOLD, 12));
+        alongPaceLabel.setTextFill(Color.web("#a5b4fc"));
+        HBox paceRow = new HBox(8, paceCap, paceSlider, alongPaceLabel);
+        paceRow.setAlignment(Pos.CENTER_LEFT);
+
+        alongScoreLabel.setFont(Font.font("Segoe UI", FontWeight.SEMI_BOLD, 13));
+        alongScoreLabel.setTextFill(Color.web("#fbbf24"));
+        alongScoreLabel.setWrapText(true);
+
+        StackPane backdrop = new StackPane(alongCanvas);
+        backdrop.setStyle("-fx-background-color: rgba(255,255,255,0.06); -fx-background-radius: 16;"
+                + " -fx-border-color: rgba(255,255,255,0.22); -fx-border-radius: 16; -fx-border-width: 1;");
+        backdrop.setPadding(new Insets(6));
+
+        VBox box = new VBox(8, hint, tools, paceRow, alongScoreLabel, backdrop);
+        box.setMaxWidth(800);
+        return box;
+    }
+
+    private static void styleAlongButton(Button b, boolean selected) {
+        b.setFont(Font.font("Segoe UI", FontWeight.BOLD, 12));
+        b.setStyle("-fx-background-radius: 10; -fx-padding: 7 12 7 12; -fx-cursor: hand;"
+                + "-fx-background-color: " + (selected ? "#22d3ee" : "rgba(255,255,255,0.12)") + ";"
+                + "-fx-text-fill: " + (selected ? "#0b1026" : "#e2e8f0") + ";"
+                + (selected ? "-fx-font-weight: bold;" : ""));
+    }
+
+    /** Tempo read-out plus live lap progress (only re-rendered on change). */
+    private void updateAlongPaceLabel() {
+        double lap = Pacing.secondsPerLap(alongBpm);
+        int pct = (int) Math.round(Pacing.progressAt(alongActiveMs, lap) * 100);
+        if (pct == alongLastPct) return;
+        alongLastPct = pct;
+        alongPaceLabel.setText(String.format("%.0f BPM · lap %.1fs · %d%%", alongBpm, lap, pct));
+    }
+
+    /** Repaint guide, trace and pace dot. */
+    private void renderAlong() {
+        int w = (int) alongCanvas.getWidth();
+        int h = (int) alongCanvas.getHeight();
+        if (w <= 0 || h <= 0) return;
+        var gc = alongCanvas.getGraphicsContext2D();
+        gc.clearRect(0, 0, w, h);
+        Theme th = themeController.getCurrentTheme();
+        Color accent = th == null ? Color.web("#22d3ee") : th.getAccentColor();
+
+        if (alongGuideVisible) {
+            double[][] pts = toArrays(alongGuide.scaled(w, h));
+            gc.save();
+            gc.setLineDashes(7, 7);
+            gc.setStroke(accent.deriveColor(0, 1, 1, 0.5));
+            gc.setLineWidth(4);
+            gc.strokePolyline(pts[0], pts[1], pts[0].length);
+            gc.restore();
+        }
+
+        gc.setLineCap(javafx.scene.shape.StrokeLineCap.ROUND);
+        gc.setLineJoin(javafx.scene.shape.StrokeLineJoin.ROUND);
+        gc.setLineWidth(5);
+        gc.setStroke(Color.web("#e2e8f0"));
+        for (List<double[]> stroke : alongStrokes) drawStroke(gc, stroke);
+        if (alongLive != null) {
+            gc.setStroke(accent);
+            drawStroke(gc, alongLive);
+        }
+
+        // Pace dot: advances only while the shared service is PLAYING.
+        double[] dot = Pacing.pointAt(alongGuide, alongActiveMs, alongBpm, w, h);
+        gc.setFill(accent);
+        gc.fillOval(dot[0] - 9, dot[1] - 9, 18, 18);
+        gc.setStroke(Color.WHITE);
+        gc.setLineWidth(2);
+        gc.strokeOval(dot[0] - 9, dot[1] - 9, 18, 18);
+        updateAlongPaceLabel();
+    }
+
+    private void drawStroke(javafx.scene.canvas.GraphicsContext gc, List<double[]> pts) {
+        if (pts == null || pts.isEmpty()) return;
+        if (pts.size() == 1) {
+            gc.fillOval(pts.get(0)[0] - 2.5, pts.get(0)[1] - 2.5, 5, 5);
+            return;
+        }
+        double[][] a = toArrays(pts);
+        gc.strokePolyline(a[0], a[1], a[0].length);
+    }
+
+    private static double[][] toArrays(List<double[]> pts) {
+        double[] xs = new double[pts.size()];
+        double[] ys = new double[pts.size()];
+        for (int i = 0; i < pts.size(); i++) {
+            xs[i] = pts.get(i)[0];
+            ys[i] = pts.get(i)[1];
+        }
+        return new double[][]{xs, ys};
+    }
+
+    private void startAlongTimer() {
+        if (alongTimer != null) return;
+        alongLastNanos = -1;
+        alongTimer = new javafx.animation.AnimationTimer() {
+            @Override
+            public void handle(long now) {
+                if (alongLastNanos < 0) alongLastNanos = now;
+                double dtMs = (now - alongLastNanos) / 1_000_000.0;
+                alongLastNanos = now;
+                // Pace with the music: time only accumulates while playback runs.
+                if (dtMs > 0 && dtMs < 500 && service.getState() == PlaybackState.PLAYING) {
+                    alongActiveMs += dtMs;
+                }
+                renderAlong();
+            }
+        };
+        alongTimer.start();
+    }
+
+    /** Stop the pace timer (called when the activity or page is left). */
+    private void stopAlong() {
+        if (alongTimer != null) {
+            alongTimer.stop();
+            alongTimer = null;
+        }
+        alongLastNanos = -1;
+    }
+
+    /** Called by the app when the Play & Do page hides or the window closes. */
+    public void stopActivities() {
+        stopBreathing();
+        stopAlong();
+    }
+
+    /**
+     * Score the trace honestly: path match (point F1 against the guide) plus
+     * edge match (Sobel outline of the drawing vs a dilated guide mask),
+     * computed off the FX thread.
+     */
+    private void scoreAlongTrace() {
+        List<List<double[]>> strokes = new ArrayList<>();
+        for (List<double[]> s : alongStrokes) strokes.add(new ArrayList<>(s));
+        int userPoints = strokes.stream().mapToInt(List::size).sum();
+        if (userPoints == 0) {
+            alongScoreLabel.setText("Nothing to score yet — trace the guide first.");
+            return;
+        }
+        final int w = (int) alongCanvas.getWidth();
+        final int h = (int) alongCanvas.getHeight();
+        final GuidePath guide = alongGuide;
+        final double tolerance = alongTolerance;
+        alongScoreLabel.setText("Scoring…");
+        Thread worker = new Thread(() -> {
+            List<double[]> guidePts = guide.scaled(w, h);
+            List<double[]> userPts = new ArrayList<>(userPoints);
+            for (List<double[]> s : strokes) userPts.addAll(s);
+
+            StrokeScorer.Score path = StrokeScorer.pointScore(guidePts, userPts, tolerance);
+            boolean[] guideMask = StrokeScorer.rasterizeGuide(guidePts, w, h, 3);
+            StrokeScorer.Score edge = StrokeScorer.edgeScore(guideMask,
+                    documentPixels(strokes, w, h), w, h, tolerance);
+            double overall = (path.score() + edge.score()) / 2.0;
+            String text = String.format("Path match %d%% · Edge match %d%% — %s",
+                    path.percent(), edge.percent(), StrokeScorer.Score.grade(overall));
+            javafx.application.Platform.runLater(() -> alongScoreLabel.setText(text));
+        }, "aura-trace-score");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    /** Rasterise the user's strokes (transparent background) for Sobel scoring. */
+    private static int[] documentPixels(List<List<double[]>> strokes, int w, int h) {
+        BufferedImage doc = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = doc.createGraphics();
+        try {
+            g.setColor(java.awt.Color.WHITE);
+            g.setStroke(new java.awt.BasicStroke(5f, java.awt.BasicStroke.CAP_ROUND,
+                    java.awt.BasicStroke.JOIN_ROUND));
+            for (List<double[]> s : strokes) {
+                if (s.size() < 2) continue;
+                double[][] a = toArrays(s);
+                int[] xs = new int[a[0].length];
+                int[] ys = new int[a[1].length];
+                for (int i = 0; i < xs.length; i++) {
+                    xs[i] = (int) Math.round(a[0][i]);
+                    ys[i] = (int) Math.round(a[1][i]);
+                }
+                g.drawPolyline(xs, ys, xs.length);
+            }
+        } finally {
+            g.dispose();
+        }
+        return doc.getRGB(0, 0, w, h, null, 0, w);
+    }
+
     private void showBreathing() {
         stopBreathing();
+        stopAlong();
         sketchVisible = false;
         activityTitle.setText("Breathing — follow the circle (Calm / Classical)");
         Label hint = smallLabel("Breathe in as the circle grows, out as it shrinks. 4 seconds in, 4 out — with your calm music.");
@@ -646,6 +964,7 @@ public class PlayDoView extends VBox {
 
     private void showMemory() {
         stopBreathing();
+        stopAlong();
         sketchVisible = false;
         activityTitle.setText("Memory Rhythm — Focus game");
         memoryPattern.clear();
@@ -714,6 +1033,7 @@ public class PlayDoView extends VBox {
 
     private void showQuiz() {
         stopBreathing();
+        stopAlong();
         sketchVisible = false;
         activityTitle.setText("Song Quiz — Happy / Energetic");
         Song answer = service.getCurrentSong();

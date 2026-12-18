@@ -69,6 +69,7 @@ import aura.activity.PlayDoView;
 public class AuraPlayerApp extends Application {
 
     private PlaybackService playbackService;
+    private PlayDoView playDoView;
 
     @Override
     public void start(Stage stage) throws Exception {
@@ -115,7 +116,7 @@ public class AuraPlayerApp extends Application {
         Runnable[] showGallery = { () -> { } };
         LibraryView libraryView = new LibraryView(libraryService, historyService, playbackService, () -> showPlayer[0].run());
         MoodJourneyView journeyView = new MoodJourneyView(queue, playbackService, playerView, () -> showPlayer[0].run());
-        PlayDoView playDoView = new PlayDoView(playbackService, themeController);
+        playDoView = new PlayDoView(playbackService, themeController);
         playDoView.setGalleryStore(galleryStore);
         aura.ui.GalleryView galleryView = new aura.ui.GalleryView(galleryStore);
         playDoView.setOnArtworkSaved(galleryView::refresh);
@@ -148,6 +149,8 @@ public class AuraPlayerApp extends Application {
             }
             if (idx == 4) libraryView.refresh();
             if (idx == 5) galleryView.refresh();
+            // Leaving Play & Do must stop its AnimationTimers (breathing, pace dot).
+            if (idx != 3) playDoView.stopActivities();
         };
         showHome[0] = () -> showPage.accept(0);
         showPlayer[0] = () -> showPage.accept(1);
@@ -170,6 +173,7 @@ public class AuraPlayerApp extends Application {
                     case "journey" -> 2;
                     case "playdo", "play-do", "do" -> 3;
                     case "library" -> 4;
+                    case "gallery", "artwork" -> 5;
                     default -> 0;
                 };
             }
@@ -179,6 +183,14 @@ public class AuraPlayerApp extends Application {
         }
         final int initialPage = startPage;
         showPage.accept(initialPage);
+        // Optional demo launch: --activity=along opens Draw Along on the Play & Do
+        // page (used for screenshots/the demo script; harmless in normal use).
+        for (String p : params) {
+            if (p.equals("--activity=along")) {
+                showPage.accept(3);
+                playDoView.openDrawAlong();
+            }
+        }
 
         Label logo = new Label("AURA");
         logo.setFont(Font.font("Segoe UI", javafx.scene.text.FontWeight.EXTRA_BOLD, 26));
@@ -333,6 +345,7 @@ public class AuraPlayerApp extends Application {
 
     @Override
     public void stop() {
+        if (playDoView != null) playDoView.stopActivities(); // no AnimationTimer outlives the window
         if (playbackService != null) playbackService.dispose();
     }
 
