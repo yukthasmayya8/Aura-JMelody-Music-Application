@@ -49,7 +49,6 @@ import javafx.scene.shape.Rectangle;
 import javafx.scene.text.FontWeight;
 import javafx.scene.text.TextAlignment;
 import javafx.stage.FileChooser;
-import java.io.OutputStream;
 import aura.Song.CacheStatus;
 import aura.PlaybackService.PlaybackState;
 import aura.ThemeService.Theme;
@@ -68,10 +67,9 @@ public class AuraPlayerApp extends Application {
 
     @Override
     public void start(Stage stage) throws Exception {
-        // 1) Demo audio (generated once, local WAVs) + catalog
-        Path audioDir = Path.of("audio", "demo");
-        PlayerView.DemoAudioGenerator.generateAll(audioDir);
-        List<Song> queue = new ArrayList<>(PlayerView.DemoCatalog.songs(audioDir));
+        // 1) Open-licensed demo catalogue. Tracks download once through the
+        // existing cache service and are then reused locally; no database.
+        List<Song> queue = new ArrayList<>(PlayerView.DemoCatalog.songs());
 
         // Optional: first CLI arg = a real audio file the user wants queued/played
         List<String> params = getParameters().getRaw();
@@ -1678,230 +1676,46 @@ class PlayerView extends StackPane {
     }
 
 /**
- * Generates the built-in demo tracks as local WAV files (16-bit mono PCM,
- * 22050 Hz) using only the JDK — no bundled/downloaded copyrighted audio, so the
- * demo always works offline and legally. Files are created once in
- * {@code audio/demo/} relative to the working directory and reused afterwards.
- * JavaFX MediaPlayer plays WAV natively, exactly like an MP3 from the library.
- */
-public static final class DemoAudioGenerator {
-
-    private static final int SAMPLE_RATE = 22050;
-    private static final double AMPLITUDE = 0.34;
-
-    private DemoAudioGenerator() {}
-
-    /** One spec: file name + (frequency Hz, beats) melody + seconds per beat. */
-    record Spec(String fileName, double secondsPerBeat, List<double[]> notes) {}
-
-    // Note frequencies used below (Hz): C4 261.63, D4 293.66, E4 329.63, F4 349.23,
-    // G4 392.00, A4 440.00, B4 493.88, C5 523.25, D5 587.33, E5 659.25, G5 783.99, A3 220.
-    static final List<Spec> SPECS = List.of(
-            new Spec("midnight-calm.wav", 0.50, seq(261.63, 329.63, 392.00, 523.25, 392.00, 329.63, 293.66, 261.63,
-                    349.23, 440.00, 523.25, 659.25, 523.25, 440.00, 392.00, 329.63,
-                    261.63, 329.63, 392.00, 523.25, 783.99, 659.25, 587.33, 523.25,
-                    440.00, 392.00, 349.23, 329.63, 293.66, 261.63, 220.00, 261.63)),
-            new Spec("neon-pulse.wav", 0.24, seq(440.00, 440.00, 659.25, 440.00, 523.25, 523.25, 659.25, 783.99,
-                    440.00, 440.00, 659.25, 440.00, 587.33, 523.25, 493.88, 440.00,
-                    392.00, 392.00, 587.33, 392.00, 659.25, 783.99, 880.00, 783.99,
-                    659.25, 587.33, 523.25, 493.88, 440.00, 440.00, 659.25, 440.00)),
-            new Spec("focus-flow.wav", 0.56, seq(220.00, 261.63, 220.00, 329.63, 220.00, 293.66, 261.63, 220.00,
-                    220.00, 261.63, 220.00, 329.63, 392.00, 329.63, 293.66, 261.63,
-                    220.00, 261.63, 220.00, 329.63, 220.00, 293.66, 261.63, 220.00,
-                    196.00, 246.94, 220.00, 261.63, 220.00, 196.00, 220.00, 220.00)),
-            new Spec("sunrise-happy.wav", 0.28, seq(523.25, 587.33, 659.25, 783.99, 659.25, 587.33, 523.25, 587.33,
-                    659.25, 659.25, 587.33, 523.25, 587.33, 659.25, 783.99, 1046.50,
-                    783.99, 659.25, 587.33, 659.25, 523.25, 587.33, 659.25, 587.33,
-                    523.25, 440.00, 523.25, 659.25, 587.33, 523.25, 440.00, 523.25)),
-            new Spec("morning-stillness.wav", 0.58, seq(220.00, 196.00, 174.61, 196.00, 220.00, 246.94, 220.00, 196.00,
-                    174.61, 196.00, 220.00, 261.63, 220.00, 196.00, 174.61, 146.83,
-                    174.61, 196.00, 220.00, 261.63, 246.94, 220.00, 196.00, 174.61,
-                    196.00, 220.00, 196.00, 174.61, 146.83, 174.61, 196.00, 220.00)),
-            new Spec("midnight-strings.wav", 0.62, seq(220.00, 261.63, 329.63, 440.00, 329.63, 261.63, 220.00, 261.63,
-                    246.94, 293.66, 392.00, 493.88, 392.00, 293.66, 246.94, 220.00,
-                    220.00, 261.63, 329.63, 440.00, 523.25, 440.00, 329.63, 261.63,
-                    246.94, 220.00, 196.00, 220.00, 246.94, 293.66, 220.00, 220.00)),
-            new Spec("deep-work.wav", 0.50, seq(196.00, 196.00, 220.00, 196.00, 246.94, 196.00, 220.00, 246.94,
-                    196.00, 196.00, 220.00, 196.00, 261.63, 246.94, 220.00, 196.00,
-                    174.61, 174.61, 196.00, 174.61, 220.00, 196.00, 246.94, 220.00,
-                    196.00, 196.00, 220.00, 246.94, 293.66, 246.94, 220.00, 196.00)),
-            new Spec("bright-skyline.wav", 0.26, seq(659.25, 783.99, 659.25, 523.25, 587.33, 659.25, 783.99, 880.00,
-                    783.99, 659.25, 587.33, 659.25, 523.25, 587.33, 659.25, 523.25,
-                    440.00, 523.25, 659.25, 783.99, 1046.50, 783.99, 659.25, 587.33,
-                    659.25, 783.99, 880.00, 783.99, 659.25, 587.33, 523.25, 587.33)),
-            new Spec("turbo-drive.wav", 0.20, seq(440.00, 659.25, 440.00, 783.99, 440.00, 659.25, 880.00, 659.25,
-                    523.25, 783.99, 523.25, 880.00, 659.25, 523.25, 587.33, 440.00,
-                    392.00, 587.33, 392.00, 739.99, 493.88, 392.00, 587.33, 392.00,
-                    440.00, 659.25, 880.00, 1046.50, 880.00, 659.25, 440.00, 659.25))
-    );
-
-    private static List<double[]> seq(double... freqs) {
-        java.util.List<double[]> out = new java.util.ArrayList<>();
-        for (double f : freqs) out.add(new double[]{f, 1.0});
-        return out;
-    }
-
-    /** Ensures every demo WAV exists (validating size); returns specs' files in order. */
-    public static List<Path> generateAll(Path dir) throws IOException {
-        Files.createDirectories(dir);
-        java.util.List<Path> files = new java.util.ArrayList<>();
-        for (Spec spec : SPECS) {
-            Path p = dir.resolve(spec.fileName());
-            if (!Files.isRegularFile(p) || Files.size(p) <= 44) {
-                writeWav(p, spec);
-            }
-            files.add(p);
-        }
-        return files;
-    }
-
-    static void writeWav(Path path, Spec spec) throws IOException {
-        long totalSamplesLong = Math.round(spec.notes().stream()
-                .mapToDouble(n -> n[1] * spec.secondsPerBeat).sum() * SAMPLE_RATE);
-        int totalSamples = (int) totalSamplesLong;
-        byte[] samples = new byte[totalSamples * 2];
-        int idx = 0;
-        for (double[] note : spec.notes()) {
-            int noteSamples = (int) Math.round(note[1] * spec.secondsPerBeat * SAMPLE_RATE);
-            double freq = note[0];
-            for (int i = 0; i < noteSamples && idx < totalSamples; i++, idx++) {
-                double t = (double) i / SAMPLE_RATE;
-                double env = Math.min(1.0, Math.min(i / (0.03 * SAMPLE_RATE), (noteSamples - i) / (0.05 * SAMPLE_RATE)));
-                double v = AMPLITUDE * env * (Math.sin(2 * Math.PI * freq * t) + 0.35 * Math.sin(4 * Math.PI * freq * t));
-                int s = (int) Math.max(-1.0, Math.min(1.0, v)) * Short.MAX_VALUE;
-                samples[idx * 2] = (byte) (s & 0xFF);
-                samples[idx * 2 + 1] = (byte) ((s >> 8) & 0xFF);
-            }
-        }
-        try (OutputStream out = Files.newOutputStream(path)) {
-            writeHeader(out, totalSamples);
-            out.write(samples);
-        }
-    }
-
-    private static void writeHeader(OutputStream out, int totalSamples) throws IOException {
-        int dataSize = totalSamples * 2;
-        out.write(new byte[]{'R', 'I', 'F', 'F'});
-        writeIntLE(out, 36 + dataSize);
-        out.write(new byte[]{'W', 'A', 'V', 'E', 'f', 'm', 't', ' '});
-        writeIntLE(out, 16);            // fmt chunk size
-        writeShortLE(out, 1);           // PCM
-        writeShortLE(out, 1);           // mono
-        writeIntLE(out, SAMPLE_RATE);
-        writeIntLE(out, SAMPLE_RATE * 2); // byte rate
-        writeShortLE(out, 2);           // block align
-        writeShortLE(out, 16);          // bits per sample
-        out.write(new byte[]{'d', 'a', 't', 'a'});
-        writeIntLE(out, dataSize);
-    }
-
-    private static void writeIntLE(OutputStream out, int v) throws IOException {
-        out.write(v & 0xFF); out.write((v >> 8) & 0xFF); out.write((v >> 16) & 0xFF); out.write((v >> 24) & 0xFF);
-    }
-
-    private static void writeShortLE(OutputStream out, int v) throws IOException {
-        out.write(v & 0xFF); out.write((v >> 8) & 0xFF);
-    }
-}
-
-/**
- * Built-in demo queue. {@code PlayerView.setQueue(...)} accepts any queue of songs.
+ * Built-in demonstration catalogue using real MP3 tracks from Incompetech.
+ * Kevin MacLeod releases these recordings under CC BY 3.0; each Song stores
+ * its attribution. Tracks have no local path initially: the existing
+ * FileAudioCacheService downloads each permitted MP3 once on first playback
+ * and then reuses the cached file locally. No database is used.
  *
- * <p>Two tracks per mood (calm, focus, happy, energetic) plus one classical track,
- * so Mood Journey can move audibly between moods offline.
+ * Mood tags were assigned for this demonstration from track character.
  */
 public static final class DemoCatalog {
 
+    private static final String BASE = "https://incompetech.com/music/royalty-free/mp3-royaltyfree/";
+    private static final String LICENSE = "Music by Kevin MacLeod (incompetech.com), licensed under CC BY 3.0";
+
     private DemoCatalog() {}
 
-    public static List<Song> songs(Path audioDir) {
+    private static Song track(String id, String title, String genre, String themeKey,
+                              String fileName, String... moods) {
+        Song.Builder b = Song.builder(id, title)
+                .artist("Kevin MacLeod").albumOrCollection("Incompetech Royalty-Free Music")
+                .genre(genre).themeKey(themeKey)
+                .sourceFileName(fileName).sourceUrl(BASE + fileName)
+                .licenseAttribution(LICENSE)
+                .downloadPermitted(true).cacheStatus(CacheStatus.NOT_CACHED);
+        for (String mood : moods) b.mood(mood);
+        return b.build();
+    }
+
+    public static List<Song> songs() {
         return List.of(
-                Song.builder("demo-calm-01", "Midnight Calm")
-                        .artist("AURA Demo Ensemble").albumOrCollection("Soundspace Demos")
-                        .genre("Classical").mood("Calm").mood("Focus")
-                        .themeKey("calm")
-                        .sourceFileName("midnight-calm.wav")
-                        .localCachePath(audioDir.resolve("midnight-calm.wav").toString())
-                        .licenseAttribution("Demo tone generated locally by AURA — royalty-free, no external audio")
-                        .downloadPermitted(true).cacheStatus(CacheStatus.CACHED)
-                        .build(),
-                Song.builder("demo-energetic-02", "Neon Pulse")
-                        .artist("AURA Demo Ensemble").albumOrCollection("Soundspace Demos")
-                        .genre("Pop").mood("Energetic").mood("Happy")
-                        .themeKey("energetic")
-                        .sourceFileName("neon-pulse.wav")
-                        .localCachePath(audioDir.resolve("neon-pulse.wav").toString())
-                        .licenseAttribution("Demo tone generated locally by AURA — royalty-free, no external audio")
-                        .downloadPermitted(true).cacheStatus(CacheStatus.CACHED)
-                        .build(),
-                Song.builder("demo-focus-03", "Focus Flow")
-                        .artist("AURA Demo Ensemble").albumOrCollection("Soundspace Demos")
-                        .genre("Ambient").mood("Focus").mood("Calm")
-                        .themeKey("focus")
-                        .sourceFileName("focus-flow.wav")
-                        .localCachePath(audioDir.resolve("focus-flow.wav").toString())
-                        .licenseAttribution("Demo tone generated locally by AURA — royalty-free, no external audio")
-                        .downloadPermitted(true).cacheStatus(CacheStatus.CACHED)
-                        .build(),
-                Song.builder("demo-happy-04", "Sunrise Happy")
-                        .artist("AURA Demo Ensemble").albumOrCollection("Soundspace Demos")
-                        .genre("Pop").mood("Happy")
-                        .themeKey("happy")
-                        .sourceFileName("sunrise-happy.wav")
-                        .localCachePath(audioDir.resolve("sunrise-happy.wav").toString())
-                        .licenseAttribution("Demo tone generated locally by AURA — royalty-free, no external audio")
-                        .downloadPermitted(true).cacheStatus(CacheStatus.CACHED)
-                        .build(),
-                Song.builder("demo-calm-05", "Morning Stillness")
-                        .artist("AURA Demo Ensemble").albumOrCollection("Soundspace Demos")
-                        .genre("Ambient").mood("Calm").mood("Focus")
-                        .themeKey("calm")
-                        .sourceFileName("morning-stillness.wav")
-                        .localCachePath(audioDir.resolve("morning-stillness.wav").toString())
-                        .licenseAttribution("Demo tone generated locally by AURA — royalty-free, no external audio")
-                        .downloadPermitted(true).cacheStatus(CacheStatus.CACHED)
-                        .build(),
-                Song.builder("demo-classical-06", "Midnight Strings")
-                        .artist("AURA Demo Ensemble").albumOrCollection("Soundspace Demos")
-                        .genre("Classical").mood("Classical").mood("Calm")
-                        .themeKey("classical")
-                        .sourceFileName("midnight-strings.wav")
-                        .localCachePath(audioDir.resolve("midnight-strings.wav").toString())
-                        .licenseAttribution("Demo tone generated locally by AURA — royalty-free, no external audio")
-                        .downloadPermitted(true).cacheStatus(CacheStatus.CACHED)
-                        .build(),
-                Song.builder("demo-focus-07", "Deep Work")
-                        .artist("AURA Demo Ensemble").albumOrCollection("Soundspace Demos")
-                        .genre("Ambient").mood("Focus")
-                        .themeKey("focus")
-                        .sourceFileName("deep-work.wav")
-                        .localCachePath(audioDir.resolve("deep-work.wav").toString())
-                        .licenseAttribution("Demo tone generated locally by AURA — royalty-free, no external audio")
-                        .downloadPermitted(true).cacheStatus(CacheStatus.CACHED)
-                        .build(),
-                Song.builder("demo-happy-08", "Bright Skyline")
-                        .artist("AURA Demo Ensemble").albumOrCollection("Soundspace Demos")
-                        .genre("Pop").mood("Happy").mood("Energetic")
-                        .themeKey("happy")
-                        .sourceFileName("bright-skyline.wav")
-                        .localCachePath(audioDir.resolve("bright-skyline.wav").toString())
-                        .licenseAttribution("Demo tone generated locally by AURA — royalty-free, no external audio")
-                        .downloadPermitted(true).cacheStatus(CacheStatus.CACHED)
-                        .build(),
-                Song.builder("demo-energetic-09", "Turbo Drive")
-                        .artist("AURA Demo Ensemble").albumOrCollection("Soundspace Demos")
-                        .genre("Dance").mood("Energetic").mood("Happy")
-                        .themeKey("energetic")
-                        .sourceFileName("turbo-drive.wav")
-                        .localCachePath(audioDir.resolve("turbo-drive.wav").toString())
-                        .licenseAttribution("Demo tone generated locally by AURA — royalty-free, no external audio")
-                        .downloadPermitted(true).cacheStatus(CacheStatus.CACHED)
-                        .build()
+                track("cc-calm-01", "Meditation Impromptu 01", "Ambient", "calm", "Meditation%20Impromptu%2001.mp3", "Calm", "Focus"),
+                track("cc-classical-02", "Gymnopedie No 1", "Classical", "classical", "Gymnopedie%20No%201.mp3", "Classical", "Calm"),
+                track("cc-focus-03", "Local Forecast - Elevator", "Ambient", "focus", "Local%20Forecast%20-%20Elevator.mp3", "Focus"),
+                track("cc-happy-04", "Carefree", "Pop", "happy", "Carefree.mp3", "Happy"),
+                track("cc-calm-05", "Wallpaper", "Ambient", "calm", "Wallpaper.mp3", "Calm", "Focus"),
+                track("cc-energetic-06", "Monkeys Spinning Monkeys", "Comedy", "energetic", "Monkeys%20Spinning%20Monkeys.mp3", "Energetic", "Happy"),
+                track("cc-focus-07", "The Complex", "Electronic", "focus", "The%20Complex.mp3", "Focus")
         );
     }
 }
 }
-
 /**
  * Mood Journey: builds a short queue that moves gradually from a start mood
  * to a target mood, with a one-line reason per song. Uses only the built-in

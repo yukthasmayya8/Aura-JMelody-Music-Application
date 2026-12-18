@@ -180,36 +180,24 @@ class SongAndDemoTest {
         assertNotEquals(Song.builder("a", "A").build(), Song.builder("b", "A").build());
     }
 
-    @Test void demoWavsAreGeneratedAndNonTrivial(@TempDir Path tmp) throws Exception {
-        Path dir = tmp.resolve("demo");
-        List<Path> files = PlayerView.DemoAudioGenerator.generateAll(dir);
-        assertEquals(9, files.size());
-        for (Path f : files) {
-            assertTrue(Files.isRegularFile(f), f.toString());
-            // 22050 Hz * 2 bytes/sample * ~8s minimum -> comfortably above header-only
-            assertTrue(Files.size(f) > 200_000, f + " size=" + Files.size(f));
-            byte[] head = Files.readAllBytes(f);
-            assertEquals('R', (char) head[0]);
-            assertEquals('W', (char) head[8]);
-        }
-        // Idempotent: second call reuses the same files.
-        assertEquals(files, PlayerView.DemoAudioGenerator.generateAll(dir));
-    }
-
-    @Test void demoCatalogCoversThemesAndPointsAtFiles(@TempDir Path tmp) throws Exception {
-        PlayerView.DemoAudioGenerator.generateAll(tmp);
-        List<Song> songs = PlayerView.DemoCatalog.songs(tmp);
-        assertEquals(9, songs.size());
+    @Test void openLicensedCatalogueIsCompleteAndDownloadable() {
+        List<Song> songs = PlayerView.DemoCatalog.songs();
+        assertEquals(7, songs.size());
         assertEquals("calm", songs.get(0).getThemeKey());
-        assertEquals("energetic", songs.get(1).getThemeKey());
+        assertEquals("classical", songs.get(1).getThemeKey());
         assertEquals("focus", songs.get(2).getThemeKey());
         assertEquals("happy", songs.get(3).getThemeKey());
         assertEquals("calm", songs.get(4).getThemeKey());
-        assertEquals("classical", songs.get(5).getThemeKey());
+        assertEquals("energetic", songs.get(5).getThemeKey());
         assertEquals("focus", songs.get(6).getThemeKey());
-        assertEquals("happy", songs.get(7).getThemeKey());
-        assertEquals("energetic", songs.get(8).getThemeKey());
-        for (Song s : songs) assertTrue(Files.isRegularFile(Path.of(s.getLocalCachePath())), s.getTitle());
+        for (Song s : songs) {
+            assertTrue(s.getSourceUrl().startsWith("https://incompetech.com/"), s.getSourceUrl());
+            assertTrue(s.getSourceUrl().endsWith(".mp3"), s.getSourceUrl());
+            assertTrue(s.isDownloadPermitted(), s.getTitle());
+            assertEquals(CacheStatus.NOT_CACHED, s.getCacheStatus(), s.getTitle());
+            assertTrue(s.getLicenseAttribution().contains("CC BY 3.0"), s.getLicenseAttribution());
+            assertFalse(s.hasLocalFile(), "catalogue must start uncached, not point at generated tones: " + s.getTitle());
+        }
     }
 }
 
@@ -239,6 +227,45 @@ class PlaybackIntegrationTest {
         // the forked test VM terminates after the suite anyway.
     }
 
+    /** Hermetic test fixture only (not part of the demo catalogue): a short local WAV. */
+    private static Song localShortWav(Path dir, String fileName, double secondsPerNote, int notes) throws Exception {
+        Files.createDirectories(dir);
+        Path file = dir.resolve(fileName);
+        int sampleRate = 22050;
+        int totalSamples = (int) Math.round(secondsPerNote * notes * sampleRate);
+        byte[] samples = new byte[totalSamples * 2];
+        for (int i = 0; i < totalSamples; i++) {
+            double block = Math.floor((double) i / (secondsPerNote * sampleRate));
+            double freq = 220.0 + (block % 8) * 55.0;
+            double v = 0.3 * Math.sin(2 * Math.PI * freq * i / sampleRate);
+            int s = (int) (v * Short.MAX_VALUE);
+            samples[i * 2] = (byte) (s & 0xFF);
+            samples[i * 2 + 1] = (byte) ((s >> 8) & 0xFF);
+        }
+        try (var out = Files.newOutputStream(file)) {
+            int dataSize = samples.length;
+            out.write(new byte[]{'R', 'I', 'F', 'F'});
+            writeLe(out, 36 + dataSize); out.write(new byte[]{'W', 'A', 'V', 'E', 'f', 'm', 't', ' '});
+            writeLe(out, 16); writeLe16(out, 1); writeLe16(out, 1);
+            writeLe(out, sampleRate); writeLe(out, sampleRate * 2); writeLe16(out, 2); writeLe16(out, 16);
+            out.write(new byte[]{'d', 'a', 't', 'a'}); writeLe(out, dataSize); out.write(samples);
+        }
+        String id = "fixture-" + fileName.replaceAll("[^A-Za-z0-9]+", "-");
+        return Song.builder(id, fileName)
+                .artist("Test fixture").genre("Ambient")
+                .themeKey(fileName.contains("calm") ? "calm" : "energetic")
+                .sourceFileName(fileName).localCachePath(file.toString())
+                .downloadPermitted(true).cacheStatus(CacheStatus.CACHED).build();
+    }
+
+    private static void writeLe(java.io.OutputStream out, int v) throws Exception {
+        out.write(v & 0xFF); out.write((v >> 8) & 0xFF); out.write((v >> 16) & 0xFF); out.write((v >> 24) & 0xFF);
+    }
+
+    private static void writeLe16(java.io.OutputStream out, int v) throws Exception {
+        out.write(v & 0xFF); out.write((v >> 8) & 0xFF);
+    }
+
     private void onFx(Runnable r) throws Exception {
         CountDownLatch done = new CountDownLatch(1);
         Platform.runLater(() -> { try { r.run(); } finally { done.countDown(); } });
@@ -265,8 +292,7 @@ class PlaybackIntegrationTest {
         // briefly after dispose(), so JUnit's auto-delete fails spuriously (verified).
         // The OS temp cleaner reclaims this directory later.
         Path tmp = Files.createTempDirectory("aura-it-");
-        PlayerView.DemoAudioGenerator.generateAll(tmp.resolve("audio"));
-        Song song = PlayerView.DemoCatalog.songs(tmp.resolve("audio")).get(0); // Midnight Calm, themeKey=calm, 16s
+        Song song = localShortWav(tmp.resolve("audio"), "midnight-calm.wav", 0.50, 32); // local hermetic fixture, themeKey=calm
 
         List<String> started = Collections.synchronizedList(new ArrayList<>());
         HistoryService history = (s, position) -> started.add(s.getId() + "@" + position);
@@ -309,10 +335,8 @@ class PlaybackIntegrationTest {
     @Test
     void queueAutoAdvancesOnCompletion() throws Exception {
         Path tmp = Files.createTempDirectory("aura-it-queue-");
-        PlayerView.DemoAudioGenerator.generateAll(tmp.resolve("audio"));
-        List<Song> all = PlayerView.DemoCatalog.songs(tmp.resolve("audio"));
-        Song first = all.stream().filter(s -> s.getId().equals("demo-energetic-09")).findFirst().orElseThrow();
-        Song second = all.stream().filter(s -> s.getId().equals("demo-happy-08")).findFirst().orElseThrow();
+        Song first = localShortWav(tmp.resolve("audio"), "turbo-drive.wav", 0.20, 32);
+        Song second = localShortWav(tmp.resolve("audio"), "bright-skyline.wav", 0.26, 32);
         PlaybackService svc = new PlaybackService(new FileAudioCacheService(tmp.resolve("cache")), (s, p) -> { });
         try {
             onFx(() -> svc.playQueue(List.of(first, second), 0));
@@ -339,7 +363,7 @@ class PlaybackIntegrationTest {
 
 class MoodJourneyTest {
 
-    private final List<Song> catalogue = PlayerView.DemoCatalog.songs(Path.of("audio", "demo"));
+    private final List<Song> catalogue = PlayerView.DemoCatalog.songs();
 
     @Test void journeyMovesFromStartToTargetMood() {
         var journey = MoodJourneyView.buildJourney(catalogue, "Calm", "Energetic", 6);

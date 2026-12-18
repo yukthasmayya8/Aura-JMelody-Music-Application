@@ -3,7 +3,9 @@
 AURA is a JavaFX desktop music player with real `MediaPlayer` playback, a
 dynamic background that follows the *actually playing* song, a Mood Journey
 that builds a queue between two moods, and a local library of favourites
-and recently played tracks. Everything in the demo runs fully offline.
+and recently played tracks. The demonstration catalogue uses real MP3s
+from Incompetech under CC BY 3.0; each track downloads once through the
+existing Java cache service and is then reused locally. No database.
 
 ## Screenshots
 
@@ -28,8 +30,9 @@ and recently played tracks. Everything in the demo runs fully offline.
   through it automatically.
 - **Live Aura**: a spectrum visualizer driven by JavaFX
   `AudioSpectrumListener`, tinted with the current theme accent.
-- Expanded built-in catalogue (9 tracks across Calm, Classical, Focus,
-  Happy, and Energetic) so mood changes are clearly audible, offline.
+- Built-in catalogue of real open-licensed MP3s by Kevin MacLeod
+  (Incompetech, CC BY 3.0) across Calm, Classical, Focus, Happy, and
+  Energetic. Tracks are cached locally after their first download.
 - Favourite (♥) button on the player, wired to My Library.
 - Build fixed for a fresh clone: the missing `org.json` dependency used by
   `CatalogueService` is now declared in `pom.xml`.
@@ -42,9 +45,11 @@ Requirements: JDK 17+ and Maven 3.9+.
 mvn javafx:run
 ```
 
-No downloads, accounts, or network are needed. Demo tracks are generated
-locally on first run into `audio/demo/`. To play your own audio, use
-**Open Audio File…** in the player (MP3, WAV, M4A, AAC, AIFF).
+No account or database is needed. On first playback of a catalogue track,
+the app downloads that MP3 once (internet required for that first play)
+into its local cache under your Java user home (`.aura/cache`) and then
+reuses it offline. To play your own audio, use **Open Audio File…** in
+the player (MP3, WAV, M4A, AAC, AIFF).
 
 ## 2-minute demo script
 
@@ -75,20 +80,27 @@ the default navy theme.
 mvn test
 ```
 
-28 tests, including theme selection, cache rules, Mood Journey generation,
-and a real-`MediaPlayer` integration test (play → pause → resume → seek →
-stop, queue auto-advance, and theme assertions).
+27 tests, including theme selection, cache rules, open-licensed catalogue
+metadata, Mood Journey generation, and a real-`MediaPlayer` integration
+test using a hermetic local fixture (play → pause → resume → seek →
+stop, queue auto-advance, and theme assertions). Unit tests do not depend
+on the network.
 
 ## Limitations
 
-- Demo audio consists of locally generated tones (royalty-free, offline);
-  real songs can be played via **Open Audio File…**.
+- Catalogue tracks are real Incompetech MP3s licensed CC BY 3.0 to
+  Kevin MacLeod; attribution is stored on each song and shown in player
+  metadata. First playback of each track needs internet; later plays use
+  the local cache. On networks/JDKs that reject the source certificate,
+  the player shows a clear TLS/download error instead of faking playback.
+- JavaFX `MediaPlayer` on this platform rejects OGG files, so the
+  catalogue uses MP3 only (verified by a local MediaPlayer probe).
 - Mood Journey builds from the built-in catalogue only.
 - Favourites and history are stored locally in `data/` on this device.
 - The Home/Discovery and Explore code from earlier team work is present
   in the repository but is not wired into this demo shell.
-- With pure sine-tone demo audio, the Live Aura bars stay subtle; they
-  respond fully to real music files.
+- Live Aura bars respond to real music; on a machine with no audible
+  output/silent device they can stay near the floor despite playback.
 
 ## Contributors
 
