@@ -182,14 +182,16 @@ class SongAndDemoTest {
 
     @Test void openLicensedCatalogueIsCompleteAndDownloadable() {
         List<Song> songs = PlayerView.DemoCatalog.songs();
-        assertEquals(7, songs.size());
-        assertEquals("happy", songs.get(0).getThemeKey());
-        assertEquals("focus", songs.get(1).getThemeKey());
-        assertEquals("happy", songs.get(2).getThemeKey());
+        assertEquals(9, songs.size());
+        assertEquals("happy", songs.get(0).getThemeKey());      // Take Me Out to the Ball Game
+        assertEquals("calm", songs.get(1).getThemeKey());       // Amazing Grace
+        assertEquals("happy", songs.get(2).getThemeKey());      // Code Monkey
         assertEquals("focus", songs.get(3).getThemeKey());
-        assertEquals("energetic", songs.get(4).getThemeKey());
-        assertEquals("calm", songs.get(5).getThemeKey());
-        assertEquals("classical", songs.get(6).getThemeKey());
+        assertEquals("happy", songs.get(4).getThemeKey());
+        assertEquals("focus", songs.get(5).getThemeKey());
+        assertEquals("energetic", songs.get(6).getThemeKey());
+        assertEquals("calm", songs.get(7).getThemeKey());
+        assertEquals("classical", songs.get(8).getThemeKey());
         for (Song s : songs) {
             assertTrue(s.getSourceUrl().startsWith("https://archive.org/download/")
                     || s.getSourceUrl().startsWith("https://incompetech.com/"), s.getSourceUrl());
@@ -204,8 +206,10 @@ class SongAndDemoTest {
                 assertTrue(s.getArtist() != null && !s.getArtist().isBlank(), s.getTitle());
             }
         }
-        assertEquals("Jonathan Coulton", songs.get(0).getArtist());
-        assertEquals("Brad Sucks", songs.get(1).getArtist());
+        assertEquals("Take Me Out to the Ball Game", songs.get(0).getTitle());
+        assertEquals("Amazing Grace", songs.get(1).getTitle());
+        assertEquals("Jonathan Coulton", songs.get(2).getArtist());
+        assertEquals("Brad Sucks", songs.get(3).getArtist());
     }
 }
 

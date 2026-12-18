@@ -3,10 +3,11 @@
 AURA is a JavaFX desktop music player with real `MediaPlayer` playback, a
 living animated background that moves with the *actually playing* song's
 mood, a Mood Journey that builds a queue between two moods, and a local
-library of favourites and recently played tracks. The demonstration
-catalogue uses real vocal songs with open licences (Internet Archive /
-Incompetech direct MP3s); each track downloads once through the existing
-Java cache service and is then reused locally. No database.
+library of favourites and recently played tracks — plus **Play & Do**, mood-matched activities
+you can use while the music keeps playing. The catalogue uses famous
+open-licensed vocal songs (*Take Me Out to the Ball Game*, *Amazing Grace*,
+*Code Monkey*…); each downloads once through the existing Java cache
+service and is then reused locally. No database.
 
 ## Screenshots
 
@@ -22,24 +23,34 @@ Java cache service and is then reused locally. No database.
 
 ![Mood Journey](screenshots/mood-journey.png)
 
+**Play & Do** — draw, breathe, memory-rhythm and quiz activities matched to your current mood, while music plays:
+
+![Play and Do](screenshots/play-do.png)
+
 **My Library** — favourites and recently played, stored on this device:
 
 ![My Library](screenshots/my-library.png)
 
 ## What's new in this demo
 
-- One window with a sidebar: **Home**, **Player**, **Mood Journey**, **My Library**.
+- One window with a sidebar: **Home**, **Player**, **Mood Journey**, **Play & Do**, **My Library**.
   Unfinished screens are not shown — every visible button works.
 - **Mood Journey**: pick a start and target mood; AURA generates a short
   queue that moves between them, explains each step in one line, and plays
   through it automatically.
 - **Live Aura**: a spectrum visualizer driven by JavaFX
   `AudioSpectrumListener`, tinted with the current theme accent.
-- Built-in catalogue of real **vocal songs** with open licences:
-  Jonathan Coulton (Public Domain), Brad Sucks (CC BY-NC 4.0 / CC BY-SA 3.0),
-  Derek Piotr & Dana Borusky (CC BY-NC-SA 4.0), plus Kevin MacLeod's
-  *Gymnopedie No 1* (CC BY 3.0) as a classical bridge. Tracks are cached
-  locally after their first download.
+- Famous, commonly-listened vocal songs with open licences (verified in
+  Internet Archive metadata): *Take Me Out to the Ball Game* (1908,
+  Public Domain), *Amazing Grace* (CC BY-NC-ND 4.0), *Code Monkey* by
+  Jonathan Coulton (Public Domain), Brad Sucks songs (CC BY-NC 4.0 /
+  CC BY-SA 3.0), *Hallelujah, I'm a Bum* (CC BY-NC-SA 4.0), and Kevin
+  MacLeod's *Gymnopedie No 1* (CC BY 3.0). Cached locally after first play.
+- **Play & Do (innovation):** people listen while working, so AURA gives
+  them something to do *with* the music — Sketch Pad (colours follow the
+  mood), Breathing circle for Calm/Classical, Memory Rhythm tap game for
+  Focus, Song Quiz for Happy/Energetic, plus **Match my mood** auto-pick.
+  Music never stops; the page only reads playback state/theme.
 - **Living background (video-like, no video file):** drifting aurora blobs
   in the current mood colours; speed/pulse follow actual PLAYING and the
   spectrum energy. Pause slows it, Stop returns to near-still Default.
@@ -75,7 +86,10 @@ the player (MP3, WAV, M4A, AAC, AIFF).
 4. **My Library (1:40)** — Open **My Library**: the favourited track is
    under *Favourites* and everything just played is under
    *Recently Played*. Double-click any row to play it.
-5. **Close (2:00)** — Favourites and history persist in the local `data/`
+5. **Play & Do (1:50)** — While a song plays, open **Play & Do** →
+   **Match my mood** (or pick Sketch/Breathing/Memory/Quiz). Draw, breathe,
+   tap the rhythm back, or guess the song — music keeps playing.
+6. **Close (2:00)** — Favourites and history persist in the local `data/`
    folder and are still there after relaunch.
 
 ## How the dynamic background works
@@ -101,7 +115,7 @@ on the network.
 
 ## Limitations
 
-- Catalogue tracks are real vocal MP3s with the explicit open licences
+- Catalogue tracks are famous vocal MP3s with the explicit open licences
   listed above; attribution is stored on each song. First playback of
   each track needs internet; later plays use the local cache. On
   networks/JDKs that reject the source certificate, the player shows a
@@ -125,5 +139,5 @@ on the network.
 - **Yuktha S Mayya** — initial repository; Home and Discovery screen.
 - **VidhushaNaik11** — Explore and Personalisation (genres, moods, Surprise Me).
 
-Built with Java and JavaFX only — no HTML, CSS files, JavaScript, or web
+Built strictly with Java and JavaFX only (all app + activity code is Java; no HTML/CSS/JS/Python) — no HTML, CSS files, JavaScript, or web
 frameworks.
