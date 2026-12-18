@@ -99,6 +99,7 @@ public class AuraPlayerApp extends Application {
         playbackService = new PlaybackService(new PlaybackService.FileAudioCacheService(), historyService);
         ThemeService.ThemeController themeController = new ThemeService.ThemeController(new ThemeService.DefaultThemeService(), playbackService);
         aura.store.NotesStore notesStore = new aura.store.NotesStore(Path.of("data"));
+        aura.activity.GalleryStore galleryStore = new aura.activity.GalleryStore(Path.of("data"));
 
         // 3) Player UI (reusable view)
         PlayerView playerView = new PlayerView(playbackService, themeController);
@@ -111,9 +112,13 @@ public class AuraPlayerApp extends Application {
         Runnable[] showHome = { () -> { } };
         Runnable[] showJourney = { () -> { } };
         Runnable[] showLibrary = { () -> { } };
+        Runnable[] showGallery = { () -> { } };
         LibraryView libraryView = new LibraryView(libraryService, historyService, playbackService, () -> showPlayer[0].run());
         MoodJourneyView journeyView = new MoodJourneyView(queue, playbackService, playerView, () -> showPlayer[0].run());
         PlayDoView playDoView = new PlayDoView(playbackService, themeController);
+        playDoView.setGalleryStore(galleryStore);
+        aura.ui.GalleryView galleryView = new aura.ui.GalleryView(galleryStore);
+        playDoView.setOnArtworkSaved(galleryView::refresh);
         HomeView homeView = new HomeView(queue, playbackService, playerView,
                 () -> showPlayer[0].run(), () -> showJourney[0].run(), () -> showLibrary[0].run());
         homeView.setLibraryService(libraryService);
@@ -123,13 +128,14 @@ public class AuraPlayerApp extends Application {
             }
         });
 
-        javafx.scene.layout.StackPane pages = new javafx.scene.layout.StackPane(homeView, playerView, journeyView, playDoView, libraryView);
+        javafx.scene.layout.StackPane pages = new javafx.scene.layout.StackPane(homeView, playerView, journeyView, playDoView, libraryView, galleryView);
         Button homeBtn = new Button("Home");
         Button playerBtn = new Button("Player");
         Button journeyBtn = new Button("Mood Journey");
         Button playDoBtn = new Button("Play & Do");
         Button libraryBtn = new Button("My Library");
-        Button[] navButtons = { homeBtn, playerBtn, journeyBtn, playDoBtn, libraryBtn };
+        Button galleryBtn = new Button("My Artwork");
+        Button[] navButtons = { homeBtn, playerBtn, journeyBtn, playDoBtn, libraryBtn, galleryBtn };
         java.util.function.IntConsumer showPage = idx -> {
             for (int i = 0; i < pages.getChildren().size(); i++) {
                 pages.getChildren().get(i).setVisible(i == idx);
@@ -141,16 +147,19 @@ public class AuraPlayerApp extends Application {
                         + "-fx-text-fill: " + (active ? "#0b1026" : "#e2e8f0") + "; -fx-cursor: hand;");
             }
             if (idx == 4) libraryView.refresh();
+            if (idx == 5) galleryView.refresh();
         };
         showHome[0] = () -> showPage.accept(0);
         showPlayer[0] = () -> showPage.accept(1);
         showJourney[0] = () -> showPage.accept(2);
         showLibrary[0] = () -> showPage.accept(4);
+        showGallery[0] = () -> showPage.accept(5);
         homeBtn.setOnAction(e -> showPage.accept(0));
         playerBtn.setOnAction(e -> showPage.accept(1));
         journeyBtn.setOnAction(e -> showPage.accept(2));
         playDoBtn.setOnAction(e -> showPage.accept(3));
         libraryBtn.setOnAction(e -> showPage.accept(4));
+        galleryBtn.setOnAction(e -> showPage.accept(5));
         // Optional demo launch: --page=home|player|journey|playdo|library (default home,
         // or player when --play-first is used). Harmless in normal use.
         int startPage = 0;
@@ -177,7 +186,7 @@ public class AuraPlayerApp extends Application {
         Label logoSub = new Label("Your Personal Soundspace");
         logoSub.setFont(Font.font("Segoe UI", 11));
         logoSub.setTextFill(Color.web("#94a3b8"));
-        VBox sidebar = new VBox(10, logo, logoSub, homeBtn, playerBtn, journeyBtn, playDoBtn, libraryBtn);
+        VBox sidebar = new VBox(10, logo, logoSub, homeBtn, playerBtn, journeyBtn, playDoBtn, libraryBtn, galleryBtn);
         sidebar.setPrefWidth(190);
         sidebar.setPadding(new Insets(20, 16, 16, 16));
         sidebar.setStyle("-fx-background-color: rgba(255,255,255,0.04);"
@@ -272,6 +281,22 @@ public class AuraPlayerApp extends Application {
                 javafx.scene.input.KeyCombination.CONTROL_DOWN), () -> {
             showHome[0].run();
             Platform.runLater(homeView::focusSearch);
+        });
+        // Sketch Studio undo/redo (no-op unless the studio is open; text fields keep native undo).
+        scene.getAccelerators().put(new javafx.scene.input.KeyCodeCombination(javafx.scene.input.KeyCode.Z,
+                javafx.scene.input.KeyCombination.CONTROL_DOWN), () -> {
+            if (scene.getFocusOwner() instanceof TextInputControl) return;
+            playDoView.undoSketch();
+        });
+        scene.getAccelerators().put(new javafx.scene.input.KeyCodeCombination(javafx.scene.input.KeyCode.Y,
+                javafx.scene.input.KeyCombination.CONTROL_DOWN), () -> {
+            if (scene.getFocusOwner() instanceof TextInputControl) return;
+            playDoView.redoSketch();
+        });
+        scene.getAccelerators().put(new javafx.scene.input.KeyCodeCombination(javafx.scene.input.KeyCode.Z,
+                javafx.scene.input.KeyCombination.CONTROL_DOWN, javafx.scene.input.KeyCombination.SHIFT_DOWN), () -> {
+            if (scene.getFocusOwner() instanceof TextInputControl) return;
+            playDoView.redoSketch();
         });
         stage.setScene(scene);
         stage.setTitle("AURA — Your Personal Soundspace");
