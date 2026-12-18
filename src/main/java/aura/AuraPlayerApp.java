@@ -144,7 +144,25 @@ public class AuraPlayerApp extends Application {
         journeyBtn.setOnAction(e -> showPage.accept(2));
         playDoBtn.setOnAction(e -> showPage.accept(3));
         libraryBtn.setOnAction(e -> showPage.accept(4));
-        showPage.accept(0);
+        // Optional demo launch: --page=home|player|journey|playdo|library (default home,
+        // or player when --play-first is used). Harmless in normal use.
+        int startPage = 0;
+        for (String p : params) {
+            if (p.startsWith("--page=")) {
+                startPage = switch (p.substring("--page=".length()).toLowerCase(java.util.Locale.ROOT)) {
+                    case "player" -> 1;
+                    case "journey" -> 2;
+                    case "playdo", "play-do", "do" -> 3;
+                    case "library" -> 4;
+                    default -> 0;
+                };
+            }
+        }
+        if (playFirst && startPage == 0 && params.stream().noneMatch(p -> p.startsWith("--page="))) {
+            startPage = 1;
+        }
+        final int initialPage = startPage;
+        showPage.accept(initialPage);
 
         Label logo = new Label("AURA");
         logo.setFont(Font.font("Segoe UI", javafx.scene.text.FontWeight.EXTRA_BOLD, 26));
@@ -2306,8 +2324,12 @@ class PlayDoView extends VBox {
         sketchCanvas.setOnMousePressed(e -> { sketching = true; strokeTo(e.getX(), e.getY(), e.getX(), e.getY()); });
         sketchCanvas.setOnMouseDragged(e -> { if (sketching) strokeTo(e.getX(), e.getY(), e.getX(), e.getY()); });
         sketchCanvas.setOnMouseReleased(e -> sketching = false);
-        sketchCanvas.setStyle("-fx-background-color: rgba(255,255,255,0.06); -fx-background-radius: 16; -fx-border-color: rgba(255,255,255,0.18); -fx-border-radius: 16; -fx-border-width: 1;");
-        activityArea.getChildren().setAll(hint, sketchCanvas, clear);
+        sketchCanvas.setStyle("-fx-background-color: transparent;");
+        StackPane sketchBackdrop = new StackPane(sketchCanvas);
+        sketchBackdrop.setStyle("-fx-background-color: rgba(255,255,255,0.06); -fx-background-radius: 16; "
+                + "-fx-border-color: rgba(255,255,255,0.22); -fx-border-radius: 16; -fx-border-width: 1;");
+        sketchBackdrop.setPadding(new Insets(6));
+        activityArea.getChildren().setAll(hint, sketchBackdrop, clear);
     }
 
     private void clearSketch() {
