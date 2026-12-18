@@ -51,11 +51,16 @@ import javafx.scene.text.TextAlignment;
 import javafx.stage.FileChooser;
 import aura.model.Song;
 import aura.model.Song.CacheStatus;
+import aura.service.EqualizerPresets;
 import aura.service.PlaybackService;
 import aura.service.PlaybackService.PlaybackState;
+import aura.service.PlayQueue.RepeatMode;
+import aura.service.SleepTimer;
+import aura.service.SongSearch;
 import aura.theme.ThemeService.Theme;
 import aura.theme.ThemeService.ThemeController;
 import aura.LibraryService;
+import aura.store.NotesStore;
 
 /**
  * AURA player screen: track display, playback controls, and the
@@ -120,6 +125,23 @@ public class PlayerView extends StackPane {
     private final Label volumeLabel = new Label("80%");
     private final Label messageLabel = new Label("");
     private final Label headerStatus = new Label("");
+
+    // Phase 1: queue modes, speed/equalizer/sleep controls, listening notes, queue search.
+    private final Button shuffleButton = new Button("Shuffle: Off");
+    private final Button repeatButton = new Button("Repeat: Off");
+    private final ComboBox<String> rateBox = new ComboBox<>();
+    private final ComboBox<String> eqBox = new ComboBox<>();
+    private final ComboBox<String> sleepBox = new ComboBox<>();
+    private final Label sleepLabel = new Label("");
+    private final Button notesButton = new Button("♪ Notes");
+    private final TextArea notesArea = new TextArea();
+    private final Label notesStatus = new Label("");
+    private final VBox notesBox = new VBox();
+    private final TextField queueSearch = new TextField();
+    private NotesStore notesStore;
+    private boolean syncingNotes;
+    private final javafx.animation.PauseTransition notesSaveDelay =
+            new javafx.animation.PauseTransition(javafx.util.Duration.millis(600));
 
     // Queue strip (used by Prev/Next)
     private final VBox queuePanel = new VBox(8);
@@ -270,6 +292,32 @@ public class PlayerView extends StackPane {
         HBox volumeRow = new HBox(10, volCaption, volumeSlider, volumeLabel);
         volumeRow.setAlignment(Pos.CENTER);
 
+        // Phase 1: queue modes + speed / equalizer / sleep timer.
+        styleSecondaryButton(shuffleButton);
+        styleSecondaryButton(repeatButton);
+        shuffleButton.setMinWidth(112);
+        repeatButton.setMinWidth(112);
+        rateBox.getItems().addAll("0.5×", "0.75×", "1×", "1.25×", "1.5×", "1.75×", "2×");
+        rateBox.setValue("1×");
+        eqBox.getItems().addAll(EqualizerPresets.names());
+        eqBox.setValue(EqualizerPresets.DEFAULT);
+        sleepBox.getItems().addAll("Off", "15 min", "30 min", "45 min", "60 min", "90 min");
+        sleepBox.setValue("Off");
+        String comboStyle = "-fx-background-color: rgba(255,255,255,0.12); -fx-background-radius: 10;"
+                + " -fx-text-fill: #e2e8f0; -fx-prompt-text-fill: #94a3b8;";
+        rateBox.setStyle(comboStyle);
+        eqBox.setStyle(comboStyle);
+        sleepBox.setStyle(comboStyle);
+        rateBox.setPrefWidth(84);
+        eqBox.setPrefWidth(132);
+        sleepBox.setPrefWidth(96);
+        sleepLabel.setFont(Font.font("Segoe UI", FontWeight.BOLD, 12));
+        sleepLabel.setTextFill(Color.web("#a5b4fc"));
+        HBox modesRow = new HBox(10, shuffleButton, repeatButton,
+                smallCaption("Speed"), rateBox, smallCaption("EQ"), eqBox,
+                smallCaption("Sleep"), sleepBox, sleepLabel);
+        modesRow.setAlignment(Pos.CENTER);
+
         messageLabel.setFont(Font.font("Segoe UI", FontWeight.SEMI_BOLD, 13));
         messageLabel.setTextFill(Color.web("#fca5a5"));
         messageLabel.setWrapText(true);
@@ -296,7 +344,8 @@ public class PlayerView extends StackPane {
         drawVisualizer(null);
 
         VBox card = new VBox(9, artworkStack, titleLabel, artistLabel, albumLabel,
-                statusRow, themeCaption, journeyLabel, visualizerBox, progressRow, controlsRow, volumeRow, messageLabel, hint);
+                statusRow, themeCaption, journeyLabel, visualizerBox, progressRow, controlsRow,
+                volumeRow, modesRow, messageLabel, hint);
         playerCard = card;
         card.setAlignment(Pos.CENTER);
         card.setMaxWidth(660);
@@ -306,24 +355,47 @@ public class PlayerView extends StackPane {
         StackPane cardHolder = new StackPane(card);
         cardHolder.setAlignment(Pos.CENTER);
 
+        // Listening Notes — free text per song, persisted in data/notes.json.
+        notesArea.setPromptText("What do you feel about this track? Your note saves automatically for this song.");
+        notesArea.setWrapText(true);
+        notesArea.setPrefRowCount(3);
+        notesArea.setMaxWidth(660);
+        notesArea.setStyle("-fx-background-color: rgba(255,255,255,0.10); -fx-background-radius: 14;"
+                + " -fx-text-fill: #e2e8f0; -fx-prompt-text-fill: #94a3b8;");
+        notesStatus.setFont(Font.font("Segoe UI", FontWeight.NORMAL, 11));
+        notesStatus.setTextFill(Color.web("#94a3b8"));
+        notesBox.getChildren().addAll(notesArea, notesStatus);
+        notesBox.setMaxWidth(660);
+        notesBox.setPadding(new Insets(0, 30, 0, 30));
+        notesBox.setVisible(false);
+        notesBox.setManaged(false);
+
         // Queue strip — the genuine queue used by Prev/Next; can be hidden by the host.
         Label queueTitle = new Label("Queue — select to preview, press Play to play");
         queueTitle.setFont(Font.font("Segoe UI", FontWeight.EXTRA_BOLD, 13));
         queueTitle.setTextFill(Color.web("#e2e8f0"));
+        queueSearch.setPromptText("Filter queue…");
+        queueSearch.setPrefWidth(150);
+        queueSearch.setStyle("-fx-background-color: rgba(255,255,255,0.12); -fx-background-radius: 12;"
+                + " -fx-text-fill: #e2e8f0; -fx-prompt-text-fill: #94a3b8; -fx-padding: 5 10 5 10;");
+        styleSecondaryButton(notesButton);
         Button openButton = new Button("Open Audio File…");
         styleSecondaryButton(openButton);
         openButton.setOnAction(e -> openAudioFile());
-        HBox queueHeader = new HBox(queueTitle, openButton);
+        HBox queueHeader = new HBox(8, queueTitle, queueSearch, notesButton, openButton);
         queueHeader.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(queueTitle, Priority.ALWAYS);
         queueList.setFixedCellSize(28);
         queueList.setPrefHeight(68); // ~2 rows visible, scrolls for longer queues — keeps window compact
         queueList.setStyle("-fx-background-color: rgba(255,255,255,0.08); -fx-background-radius: 12;");
+        Label queuePlaceholder = new Label("Queue is empty — press Play on a song, or open an audio file.");
+        queuePlaceholder.setTextFill(Color.web("#94a3b8"));
+        queueList.setPlaceholder(queuePlaceholder);
         queuePanel.getChildren().addAll(queueHeader, queueList);
         queuePanel.setMaxWidth(660);
         queuePanel.setPadding(new Insets(0, 30, 6, 30));
 
-        VBox content = new VBox(8, header, cardHolder, queuePanel);
+        VBox content = new VBox(8, header, cardHolder, notesBox, queuePanel);
         content.setPadding(new Insets(14, 22, 10, 22));
         content.setAlignment(Pos.TOP_CENTER);
 
@@ -395,6 +467,64 @@ public class PlayerView extends StackPane {
             if (!n.equals(service.getCurrentSong())) displaySong.set(n);
         });
 
+        // --- Phase 1 controls -------------------------------------------------
+        shuffleButton.setOnAction(e -> service.setShuffle(!service.isShuffle()));
+        repeatButton.setOnAction(e -> service.cycleRepeat());
+        // Keep labels in sync no matter where the mode changed (buttons, Ctrl+S/T).
+        service.shuffleProperty().addListener((obs, o, n) -> updateModeButtons());
+        service.repeatModeProperty().addListener((obs, o, n) -> updateModeButtons());
+        rateBox.valueProperty().addListener((obs, o, n) -> {
+            if (n == null) return;
+            try {
+                service.setRate(Double.parseDouble(n.replace("×", "").replace("x", "").strip()));
+            } catch (NumberFormatException ignored) { /* keep current rate */ }
+        });
+        eqBox.valueProperty().addListener((obs, o, n) -> {
+            if (n != null) service.setEqualizerPreset(n);
+        });
+        sleepBox.valueProperty().addListener((obs, o, n) -> {
+            if (n == null || n.isBlank() || n.equalsIgnoreCase("Off")) {
+                service.cancelSleepTimer();
+                return;
+            }
+            try {
+                int minutes = Integer.parseInt(n.toLowerCase(Locale.ROOT).replace("min", "").strip());
+                service.startSleepTimer(minutes);
+            } catch (NumberFormatException ignored) { /* treat as Off */ }
+        });
+        service.sleepRemainingProperty().addListener((obs, o, n) -> updateSleepLabel(n == null ? 0 : n.longValue()));
+        updateModeButtons();
+
+        // Volume changes made anywhere (e.g. Ctrl+↑/↓ shortcuts) follow back into the slider.
+        service.volumeProperty().addListener((obs, o, n) -> {
+            if (volumeSlider.isPressed()) return;
+            double pct = n.doubleValue() * 100.0;
+            if (Math.abs(pct - volumeSlider.getValue()) > 0.5) volumeSlider.setValue(pct);
+        });
+
+        // Queue cursor moved while idle (Prev/Next preview): show that track.
+        service.queueIndexProperty().addListener((obs, o, n) -> {
+            updateJourneyLabel();
+            previewQueueCursor();
+        });
+
+        // Queue filter (instant search inside the queue strip).
+        queueSearch.textProperty().addListener((obs, o, n) -> renderQueueView());
+
+        // Listening notes: toggle + debounced per-song save.
+        notesButton.setOnAction(e -> {
+            boolean show = !notesBox.isVisible();
+            notesBox.setVisible(show);
+            notesBox.setManaged(show);
+            if (show) loadNoteFor(displaySong.get());
+            else saveNoteNow();
+        });
+        notesArea.textProperty().addListener((obs, o, n) -> {
+            if (syncingNotes || notesStore == null) return;
+            notesSaveDelay.playFromStart();
+        });
+        notesSaveDelay.setOnFinished(e -> saveNoteNow());
+
         themeController.currentThemeProperty().addListener((obs, o, n) -> applyTheme(n));
 
         favButton.setOnAction(e -> {
@@ -427,8 +557,18 @@ public class PlayerView extends StackPane {
         }
     }
 
-    /** Prev/Next over the genuine queue. While a track is active, playback auto-continues to the new track. */
+    /**
+     * Prev/Next over the genuine queue. Delegates to the shared service queue
+     * (which owns shuffle/repeat); falls back to the local preview list when
+     * the service has no queue yet. While a track is active, playback
+     * auto-continues to the new track.
+     */
     private void skip(int delta) {
+        if (service.getQueueSize() > 0) {
+            if (delta > 0) service.next();
+            else service.prev();
+            return;
+        }
         if (queue.isEmpty()) return;
         Song current = displaySong.get() != null ? displaySong.get() : service.getCurrentSong();
         int idx = queue.indexOf(current);
@@ -464,7 +604,7 @@ public class PlayerView extends StackPane {
                 .cacheStatus(CacheStatus.CACHED)
                 .build();
         queue.add(song);
-        queueList.getItems().setAll(queue);
+        renderQueueView();
         displaySong.set(song);
         syncQueueSelection(song);
     }
@@ -512,13 +652,14 @@ public class PlayerView extends StackPane {
             default -> { playPauseButton.setText("Play"); playPauseButton.setDisable(!hasDisplay); }
         }
         stopButton.setDisable(!(s == PlaybackState.PLAYING || s == PlaybackState.PAUSED || s == PlaybackState.PREPARING));
-        boolean queueNav = !queue.isEmpty() && queue.size() > 1;
+        boolean queueNav = service.getQueueSize() > 1 || queue.size() > 1;
         prevButton.setDisable(!queueNav);
         nextButton.setDisable(!queueNav);
         updateFavouriteButton();
     }
 
     private void updateTrackDisplay(Song song) {
+        loadNoteFor(song);
         if (song == null) {
             titleLabel.setText("No track selected");
             artistLabel.setText("Select a track below, then press Play");
@@ -614,13 +755,104 @@ public class PlayerView extends StackPane {
         themeCaption.setText(theme.getDisplayName() + " atmosphere — " + theme.getReason());
     }
 
+    // ----------------------------------------------------- phase-1 helpers
+
+    /** Injected by the app entry point; notes persist in data/notes.json. */
+    public void setNotesStore(NotesStore notesStore) {
+        this.notesStore = notesStore;
+        if (notesStore != null) {
+            String warning = notesStore.getWarning();
+            notesStatus.setText(warning == null ? "" : warning);
+        }
+    }
+
+    /** Refresh Shuffle/Repeat button labels from the shared service state. */
+    private void updateModeButtons() {
+        boolean on = service.isShuffle();
+        shuffleButton.setText(on ? "Shuffle: On" : "Shuffle: Off");
+        shuffleButton.setStyle(on
+                ? "-fx-background-color: rgba(34,211,238,0.30); -fx-text-fill: #22d3ee; -fx-background-radius: 20;"
+                  + " -fx-border-color: #22d3ee; -fx-border-radius: 20; -fx-border-width: 1; -fx-cursor: hand;"
+                : null);
+        if (!on) styleSecondaryButton(shuffleButton);
+        RepeatMode mode = service.getRepeat();
+        repeatButton.setText(switch (mode) {
+            case ALL -> "Repeat: All";
+            case ONE -> "Repeat: One";
+            case OFF -> "Repeat: Off";
+        });
+        boolean repeatOn = mode != RepeatMode.OFF;
+        repeatButton.setStyle(repeatOn
+                ? "-fx-background-color: rgba(165,180,252,0.30); -fx-text-fill: #a5b4fc; -fx-background-radius: 20;"
+                  + " -fx-border-color: #a5b4fc; -fx-border-radius: 20; -fx-border-width: 1; -fx-cursor: hand;"
+                : null);
+        if (!repeatOn) styleSecondaryButton(repeatButton);
+    }
+
+    /** Sleep countdown text under the Sleep selector (empty when idle). */
+    private void updateSleepLabel(long remainingMs) {
+        if (remainingMs <= 0) {
+            sleepLabel.setText("");
+            sleepBox.setValue("Off");
+        } else {
+            sleepLabel.setText("⏾ " + SleepTimer.formatRemaining(remainingMs));
+        }
+    }
+
+    /** Idle Prev/Next moved the queue cursor: preview the targeted track. */
+    private void previewQueueCursor() {
+        Song target = service.getQueueSong();
+        if (target == null) return;
+        PlaybackState s = service.getState();
+        boolean active = switch (s) {
+            case PLAYING, PAUSED, PREPARING, READY -> true;
+            default -> false;
+        };
+        if (active) return;
+        if (!target.equals(displaySong.get())) {
+            displaySong.set(target);
+            syncQueueSelection(target);
+        }
+    }
+
+    /** Refill the queue strip honouring the instant filter box. */
+    private void renderQueueView() {
+        queueList.getItems().setAll(SongSearch.filter(queue, queueSearch.getText()));
+    }
+
+    /** Load the stored note for a song into the editor (no save loop). */
+    private void loadNoteFor(Song song) {
+        if (notesArea == null) return;
+        syncingNotes = true;
+        try {
+            String note = notesStore == null || song == null ? "" : notesStore.get(song.getId());
+            if (!notesArea.getText().equals(note)) notesArea.setText(note);
+            String warning = notesStore == null ? null : notesStore.getWarning();
+            notesStatus.setText(warning != null ? warning : "");
+        } finally {
+            syncingNotes = false;
+        }
+    }
+
+    /** Persist the current editor text for the displayed song (debounced). */
+    private void saveNoteNow() {
+        if (notesStore == null || syncingNotes) return;
+        Song song = displaySong.get();
+        if (song == null) return;
+        notesStore.put(song.getId(), notesArea.getText());
+        boolean ok = notesStore.save();
+        String warning = notesStore.getWarning();
+        notesStatus.setText(!ok && warning != null ? warning
+                : notesArea.getText().isBlank() ? "" : "✓ Saved for “" + song.getTitle() + "”");
+    }
+
     // ------------------------------------------------------------------ queue
 
-    /** Supplies the playback queue used by Prev/Next. */
+    /** Supplies the playback queue used by Prev/Next (and the queue strip UI). */
     public void setQueue(List<Song> songs) {
         queue.clear();
         if (songs != null) queue.addAll(songs);
-        queueList.getItems().setAll(queue);
+        renderQueueView();
         if (!queue.isEmpty() && displaySong.get() == null) {
             displaySong.set(queue.get(0));
             syncQueueSelection(queue.get(0));
@@ -757,6 +989,14 @@ public class PlayerView extends StackPane {
         b.setStyle("-fx-background-color: rgba(255,255,255,0.12); -fx-text-fill: #e2e8f0;"
                 + "-fx-background-radius: 20; -fx-cursor: hand;"
                 + "-fx-border-color: rgba(255,255,255,0.18); -fx-border-radius: 20; -fx-border-width: 1;");
+    }
+
+    /** Small inline caption for the speed/EQ/sleep rows. */
+    private static Label smallCaption(String text) {
+        Label l = new Label(text);
+        l.setFont(Font.font("Segoe UI", FontWeight.SEMI_BOLD, 12));
+        l.setTextFill(Color.web("#e2e8f0"));
+        return l;
     }
 
     static String toHex(Color c) {

@@ -1,0 +1,8 @@
+# Build output
+target/
+
+# Local user data (favourites, history, playlists, notes) — per-machine only
+data/
+
+# Downloaded demo audio cache
+audio/

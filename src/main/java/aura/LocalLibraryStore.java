@@ -2,6 +2,7 @@ package aura;
 
 import aura.model.Song;
 import aura.model.Song.CacheStatus;
+import aura.store.JsonMini;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -154,37 +155,11 @@ public final class LocalLibraryStore {
     private static String safeMessage(Exception e) { String m = e.getMessage(); return (m == null || m.isBlank()) ? e.getClass().getSimpleName() : m; }
 
     private static Map<String, Object> songToJson(Song s) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("id", s.getId()); m.put("title", s.getTitle()); m.put("artist", s.getArtist());
-        m.put("albumOrCollection", s.getAlbumOrCollection()); m.put("genre", s.getGenre());
-        m.put("moods", new ArrayList<>(s.getMoods() == null ? List.of() : s.getMoods()));
-        m.put("sourceItemId", s.getSourceItemId()); m.put("sourceFileName", s.getSourceFileName());
-        m.put("sourceUrl", s.getSourceUrl()); m.put("localCachePath", s.getLocalCachePath());
-        m.put("licenseAttribution", s.getLicenseAttribution()); m.put("themeKey", s.getThemeKey());
-        m.put("artworkPath", s.getArtworkPath()); m.put("downloadPermitted", s.isDownloadPermitted());
-        m.put("cacheStatus", s.getCacheStatus() == null ? Song.CacheStatus.UNKNOWN.name() : s.getCacheStatus().name());
-        return m;
+        return aura.store.SongJson.toJson(s);
     }
 
-    @SuppressWarnings("unchecked")
     private static Song songFromJson(Object o) {
-        if (!(o instanceof Map<?, ?> raw)) return null;
-        Map<String, Object> m = (Map<String, Object>) raw;
-        String id = str(m.get("id"));
-        String title = str(m.get("title"));
-        if (id == null || id.isBlank()) return null;
-        Song.Builder b = Song.builder(id, title == null ? "(untitled)" : title)
-                .artist(str(m.get("artist"))).albumOrCollection(str(m.get("albumOrCollection"))).genre(str(m.get("genre")))
-                .sourceItemId(str(m.get("sourceItemId"))).sourceFileName(str(m.get("sourceFileName")))
-                .sourceUrl(str(m.get("sourceUrl"))).localCachePath(str(m.get("localCachePath")))
-                .licenseAttribution(str(m.get("licenseAttribution"))).themeKey(str(m.get("themeKey")))
-                .artworkPath(str(m.get("artworkPath"))).downloadPermitted(bool(m.get("downloadPermitted")))
-                .cacheStatus(cacheStatus(str(m.get("cacheStatus"))));
-        Object moods = m.get("moods");
-        if (moods instanceof List<?> list) {
-            for (Object mv : list) { String ms = str(mv); if (ms != null && !ms.isBlank()) b.mood(ms); }
-        }
-        return b.build();
+        return aura.store.SongJson.fromJson(o);
     }
 
     private static Map<String, Object> historyToJson(HistoryRecord r) {
@@ -210,31 +185,4 @@ public final class LocalLibraryStore {
     private static long num(Object o) { if (o instanceof Number n) return n.longValue(); if (o instanceof String s) { try { return Long.parseLong(s.trim()); } catch (NumberFormatException ignored) { return 0L; } } return 0L; }
     private static Song.CacheStatus cacheStatus(String s) { if (s == null || s.isBlank()) return Song.CacheStatus.UNKNOWN; try { return Song.CacheStatus.valueOf(s); } catch (IllegalArgumentException e) { return Song.CacheStatus.UNKNOWN; } }
 
-    static final class JsonMini {
-        private final String src; private int i;
-        private JsonMini(String src) { this.src = src; }
-        static Object parse(String json) { JsonMini p = new JsonMini(json); Object v = p.readValue(); p.skipWs(); if (!p.eof()) throw new IllegalArgumentException("Unexpected trailing content"); return v; }
-        static String stringify(Object value) { StringBuilder sb = new StringBuilder(); write(value, sb, 0); sb.append('\n'); return sb.toString(); }
-        private Object readValue() { skipWs(); if (eof()) throw new IllegalArgumentException("Unexpected end of JSON"); char c = src.charAt(i); if (c == '{') return readObject(); if (c == '[') return readArray(); if (c == '"') return readString(); if (c == 't') return readLiteral("true", Boolean.TRUE); if (c == 'f') return readLiteral("false", Boolean.FALSE); if (c == 'n') return readLiteral("null", null); if (c == '-' || (c >= '0' && c <= '9')) return readNumber(); throw new IllegalArgumentException("Unexpected character '" + c + "' at " + i); }
-        private Map<String, Object> readObject() { Map<String, Object> map = new LinkedHashMap<>(); expect('{'); skipWs(); if (peek('}')) { i++; return map; } while (true) { skipWs(); String key = readString(); skipWs(); expect(':'); Object val = readValue(); map.put(key, val); skipWs(); if (peek('}')) { i++; break; } expect(','); } return map; }
-        private List<Object> readArray() { List<Object> list = new ArrayList<>(); expect('['); skipWs(); if (peek(']')) { i++; return list; } while (true) { Object v = readValue(); list.add(v); skipWs(); if (peek(']')) { i++; break; } expect(','); } return list; }
-        private String readString() { expect('"'); StringBuilder sb = new StringBuilder(); while (!eof()) { char c = src.charAt(i++); if (c == '"') return sb.toString(); if (c == '\\') { if (eof()) throw new IllegalArgumentException("Unterminated escape"); char e = src.charAt(i++); switch (e) { case '"': sb.append('"'); break; case '\\': sb.append('\\'); break; case '/': sb.append('/'); break; case 'b': sb.append('\b'); break; case 'f': sb.append('\f'); break; case 'n': sb.append('\n'); break; case 'r': sb.append('\r'); break; case 't': sb.append('\t'); break; case 'u': if (i + 4 > src.length()) throw new IllegalArgumentException("Bad unicode escape"); int cp = Integer.parseInt(src.substring(i, i + 4), 16); sb.append((char) cp); i += 4; break; default: throw new IllegalArgumentException("Bad escape: \\" + e); } } else if (c < 0x20) { throw new IllegalArgumentException("Control char in string"); } else { sb.append(c); } } throw new IllegalArgumentException("Unterminated string"); }
-        private Number readNumber() { int start = i; if (peek('-')) i++; if (peek('0')) { i++; } else { while (!eof() && Character.isDigit(src.charAt(i))) i++; } boolean isDouble = false; if (peek('.')) { isDouble = true; i++; while (!eof() && Character.isDigit(src.charAt(i))) i++; } if (!eof() && (src.charAt(i) == 'e' || src.charAt(i) == 'E')) { isDouble = true; i++; if (!eof() && (src.charAt(i) == '+' || src.charAt(i) == '-')) i++; while (!eof() && Character.isDigit(src.charAt(i))) i++; } String n = src.substring(start, i); try { if (isDouble) return Double.parseDouble(n); long v = Long.parseLong(n); if (v >= Integer.MIN_VALUE && v <= Integer.MAX_VALUE) return (int) v; return v; } catch (NumberFormatException e) { return Double.parseDouble(n); } }
-        private Object readLiteral(String lit, Object value) { if (src.regionMatches(i, lit, 0, lit.length())) { i += lit.length(); return value; } throw new IllegalArgumentException("Expected " + lit + " at " + i); }
-        private void skipWs() { while (!eof() && Character.isWhitespace(src.charAt(i))) i++; }
-        private boolean eof() { return i >= src.length(); }
-        private boolean peek(char c) { return !eof() && src.charAt(i) == c; }
-        private void expect(char c) { if (eof() || src.charAt(i) != c) throw new IllegalArgumentException("Expected '" + c + "' at " + i); i++; }
-        @SuppressWarnings("unchecked")
-        private static void write(Object value, StringBuilder sb, int indent) {
-            if (value == null) { sb.append("null"); return; }
-            if (value instanceof String s) { writeString(s, sb); return; }
-            if (value instanceof Number || value instanceof Boolean) { sb.append(value.toString()); return; }
-            if (value instanceof Map<?, ?> map) { sb.append('{'); boolean first = true; for (Map.Entry<?, ?> e : ((Map<?, ?>) map).entrySet()) { if (!first) sb.append(','); sb.append('\n'); indent(sb, indent + 2); writeString(String.valueOf(e.getKey()), sb); sb.append(": "); write(e.getValue(), sb, indent + 2); first = false; } if (!first) { sb.append('\n'); indent(sb, indent); } sb.append('}'); return; }
-            if (value instanceof List<?> list) { sb.append('['); boolean first = true; for (Object item : list) { if (!first) sb.append(','); sb.append('\n'); indent(sb, indent + 2); write(item, sb, indent + 2); first = false; } if (!first) { sb.append('\n'); indent(sb, indent); } sb.append(']'); return; }
-            writeString(String.valueOf(value), sb);
-        }
-        private static void indent(StringBuilder sb, int n) { for (int k = 0; k < n; k++) sb.append(' '); }
-        private static void writeString(String s, StringBuilder sb) { sb.append('"'); for (int k = 0; k < s.length(); k++) { char c = s.charAt(k); switch (c) { case '"': sb.append("\\\""); break; case '\\': sb.append("\\\\"); break; case '\b': sb.append("\\b"); break; case '\f': sb.append("\\f"); break; case '\n': sb.append("\\n"); break; case '\r': sb.append("\\r"); break; case '\t': sb.append("\\t"); break; default: if (c < 0x20) sb.append(String.format("\\u%04x", (int) c)); else sb.append(c); } } sb.append('"'); }
-    }
 }

@@ -51,6 +51,7 @@ import javafx.scene.text.TextAlignment;
 import javafx.stage.FileChooser;
 import aura.model.Song;
 import aura.service.PlaybackService;
+import aura.service.SongSearch;
 import aura.LibraryService;
 
 /**
@@ -68,6 +69,7 @@ public class HomeView extends VBox {
     private final Runnable showLibrary;
     private final FlowPane cards = new FlowPane(14, 14);
     private LibraryService libraryService;
+    private TextField searchField;
 
     public HomeView(List<Song> catalogue, PlaybackService service, PlayerView playerView,
              Runnable showPlayer, Runnable showJourney, Runnable showLibrary) {
@@ -105,6 +107,7 @@ public class HomeView extends VBox {
         heroButtons.setAlignment(Pos.CENTER_LEFT);
 
         TextField search = new TextField();
+        this.searchField = search;
         search.setPromptText("Search songs or artists…");
         search.setPrefWidth(320);
         search.setStyle("-fx-background-color: rgba(255,255,255,0.12); -fx-background-radius: 14;"
@@ -166,16 +169,17 @@ public class HomeView extends VBox {
         return b;
     }
 
+    /** Ctrl+F: jump to Home and focus the instant search box. */
+    public void focusSearch() {
+        if (searchField == null) return;
+        searchField.requestFocus();
+        searchField.selectAll();
+    }
+
     private void rebuildCards(String filter) {
         cards.getChildren().clear();
-        for (Song song : catalogue) {
-            String hay = (song.getTitle() + " " + (song.getArtist() == null ? "" : song.getArtist())
-                    + " " + (song.getGenre() == null ? "" : song.getGenre()) + " "
-                    + String.join(" ", song.getMoods()) + " " + (song.getThemeKey() == null ? "" : song.getThemeKey()))
-                    .toLowerCase(java.util.Locale.ROOT);
-            if (filter.isEmpty() || hay.contains(filter)) {
-                cards.getChildren().add(songCard(song));
-            }
+        for (Song song : SongSearch.filter(catalogue, filter)) {
+            cards.getChildren().add(songCard(song));
         }
         if (cards.getChildren().isEmpty()) {
             Label none = new Label("No songs match. Try another search or mood.");
@@ -225,8 +229,9 @@ public class HomeView extends VBox {
     }
 
     private void playSong(Song song) {
-        playerView.setQueue(catalogue);
-        service.play(song);
+        playerView.setQueue(catalogue); // queue strip UI
+        int index = catalogue.indexOf(song);
+        service.playQueue(catalogue, Math.max(0, index)); // shared queue: Prev/Next/shuffle/repeat work
         showPlayer.run();
     }
 }

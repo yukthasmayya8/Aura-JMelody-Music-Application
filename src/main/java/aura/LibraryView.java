@@ -50,6 +50,11 @@ public final class LibraryView extends BorderPane {
     private final VBox favouritesBox = new VBox(10);
     private final VBox historyBox = new VBox(10);
 
+    // Phase 1: instant search over both tabs (full lists kept for re-filtering).
+    private final javafx.scene.control.TextField searchField = new javafx.scene.control.TextField();
+    private List<Song> allFavourites = List.of();
+    private List<RecentlyPlayedService.Entry> allHistory = List.of();
+
     public LibraryView(LibraryService libraryService,
                        RecentlyPlayedService historyService,
                        PlaybackService playbackService,
@@ -74,6 +79,11 @@ public final class LibraryView extends BorderPane {
         HBox tabs = new HBox(10, favouritesTab, historyTab);
         tabs.setAlignment(Pos.CENTER_LEFT);
 
+        searchField.setPromptText("Search your library (title, artist, mood)…");
+        searchField.setStyle("-fx-background-color: rgba(255,255,255,0.12); -fx-background-radius: 12;"
+                + " -fx-text-fill: #e2e8f0; -fx-prompt-text-fill: #94a3b8; -fx-padding: 8 12 8 12;");
+        searchField.textProperty().addListener((obs, o, n) -> applyFilter());
+
         countLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: white;");
         statusLabel.setWrapText(true);
         statusLabel.setStyle("-fx-text-fill: #fbbf24;");
@@ -92,7 +102,7 @@ public final class LibraryView extends BorderPane {
         favouritesBox.getChildren().add(favouritesList);
         historyBox.getChildren().add(historyList);
 
-        VBox top = new VBox(8, heading, description, tabs, countLabel, statusLabel);
+        VBox top = new VBox(8, heading, description, tabs, searchField, countLabel, statusLabel);
         top.setPadding(new Insets(16, 16, 8, 16));
 
         VBox center = new VBox(10, favouritesBox, emptyLabel, discoverButton);
@@ -130,7 +140,8 @@ public final class LibraryView extends BorderPane {
                     if (song == null) return;
                     if (!isPlayable(song)) { showStatus("This track is not available right now. It is not cached locally and cannot be played."); return; }
                     clearStatus();
-                    playbackService.play(song);
+                    // Queue the whole visible list so Prev/Next/shuffle/repeat work from here too.
+                    playbackService.playQueue(List.copyOf(favouritesList.getItems()), Math.max(0, getIndex()));
                 });
                 remove.setOnAction(e -> {
                     Song song = getItem();
@@ -180,7 +191,17 @@ public final class LibraryView extends BorderPane {
                     Song song = entry.getSong();
                     if (!isPlayable(song)) { showStatus("This track is not available right now. It is not cached locally and cannot be played."); return; }
                     clearStatus();
-                    playbackService.play(song);
+                    // Queue the visible history (skipping entries without a song).
+                    List<Song> songs = new java.util.ArrayList<>();
+                    int target = -1;
+                    List<RecentlyPlayedService.Entry> items = historyList.getItems();
+                    for (int i = 0; i < items.size(); i++) {
+                        Song s = items.get(i).getSong();
+                        if (s == null) continue;
+                        if (i == getIndex()) target = songs.size();
+                        songs.add(s);
+                    }
+                    if (target >= 0) playbackService.playQueue(songs, target);
                 });
                 fav.setOnAction(e -> {
                     RecentlyPlayedService.Entry entry = getItem();
@@ -231,28 +252,46 @@ public final class LibraryView extends BorderPane {
     }
 
     public void refresh() {
-        List<Song> favourites = libraryService.getFavourites();
-        List<RecentlyPlayedService.Entry> history = historyService.getEntries();
-        favouritesList.getItems().setAll(favourites);
-        historyList.getItems().setAll(history);
+        allFavourites = libraryService.getFavourites();
+        allHistory = historyService.getEntries();
+        applyFilter();
         String warning = joinWarnings(libraryService.getStorageWarning(), historyService.getStorageWarning());
         if (warning != null) showStatus(warning); else clearStatus();
         boolean showingFavourites = favouritesBox.isVisible();
         if (showingFavourites) {
-            countLabel.setText("Favourites (" + favourites.size() + ")");
-            boolean empty = favourites.isEmpty();
+            countLabel.setText("Favourites (" + allFavourites.size()
+                    + (favouritesList.getItems().size() != allFavourites.size()
+                    ? ", " + favouritesList.getItems().size() + " shown" : "") + ")");
+            boolean empty = allFavourites.isEmpty();
+            boolean noMatches = !empty && favouritesList.getItems().isEmpty();
             favouritesList.setVisible(!empty); favouritesList.setManaged(!empty);
-            emptyLabel.setText(empty ? "No favourites yet. Discover music to add songs you love." : "");
-            emptyLabel.setVisible(empty); emptyLabel.setManaged(empty);
+            emptyLabel.setText(empty ? "No favourites yet. Discover music to add songs you love."
+                    : noMatches ? "No favourites match your search." : "");
+            emptyLabel.setVisible(empty || noMatches); emptyLabel.setManaged(empty || noMatches);
             discoverButton.setVisible(empty && discoverAction != null); discoverButton.setManaged(empty && discoverAction != null);
         } else {
-            countLabel.setText("Recently Played (" + history.size() + ")");
-            boolean empty = history.isEmpty();
+            countLabel.setText("Recently Played (" + allHistory.size()
+                    + (historyList.getItems().size() != allHistory.size()
+                    ? ", " + historyList.getItems().size() + " shown" : "") + ")");
+            boolean empty = allHistory.isEmpty();
+            boolean noMatches = !empty && historyList.getItems().isEmpty();
             historyList.setVisible(!empty); historyList.setManaged(!empty);
-            emptyLabel.setText(empty ? "You haven't played any tracks yet. Discover music to get started." : "");
-            emptyLabel.setVisible(empty); emptyLabel.setManaged(empty);
+            emptyLabel.setText(empty ? "You haven't played any tracks yet. Discover music to get started."
+                    : noMatches ? "No history entries match your search." : "");
+            emptyLabel.setVisible(empty || noMatches); emptyLabel.setManaged(empty || noMatches);
             discoverButton.setVisible(empty && discoverAction != null); discoverButton.setManaged(empty && discoverAction != null);
         }
+    }
+
+    /** Re-filter both tabs against the instant search box. */
+    private void applyFilter() {
+        String query = searchField.getText();
+        favouritesList.getItems().setAll(aura.service.SongSearch.filter(allFavourites, query));
+        List<RecentlyPlayedService.Entry> filtered = new java.util.ArrayList<>();
+        for (RecentlyPlayedService.Entry e : allHistory) {
+            if (e.getSong() == null || aura.service.SongSearch.matches(e.getSong(), query)) filtered.add(e);
+        }
+        historyList.getItems().setAll(filtered);
     }
 
     private static String displayTitle(Song s) { String t = s.getTitle(); return (t == null || t.isBlank()) ? "(untitled)" : t; }
