@@ -17,13 +17,15 @@ import java.util.Collections;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
-import aura.Song.CacheStatus;
-import aura.PlaybackService.PlaybackState;
-import aura.PlaybackService.FileAudioCacheService;
-import aura.PlaybackService.HistoryService;
-import aura.ThemeService.Theme;
-import aura.ThemeService.DefaultThemeService;
-import aura.ThemeService.ThemeController;
+import aura.model.Song;
+import aura.model.Song.CacheStatus;
+import aura.service.PlaybackService;
+import aura.service.PlaybackService.PlaybackState;
+import aura.service.PlaybackService.FileAudioCacheService;
+import aura.service.PlaybackService.HistoryService;
+import aura.theme.ThemeService.Theme;
+import aura.theme.ThemeService.DefaultThemeService;
+import aura.theme.ThemeService.ThemeController;
 
 class DefaultThemeServiceTest {
 
@@ -181,7 +183,7 @@ class SongAndDemoTest {
     }
 
     @Test void openLicensedCatalogueIsCompleteAndDownloadable() {
-        List<Song> songs = PlayerView.DemoCatalog.songs();
+        List<Song> songs = aura.ui.PlayerView.DemoCatalog.songs();
         assertEquals(9, songs.size());
         assertEquals("happy", songs.get(0).getThemeKey());      // Take Me Out to the Ball Game
         assertEquals("calm", songs.get(1).getThemeKey());       // Amazing Grace
@@ -375,10 +377,10 @@ class PlaybackIntegrationTest {
 
 class MoodJourneyTest {
 
-    private final List<Song> catalogue = PlayerView.DemoCatalog.songs();
+    private final List<Song> catalogue = aura.ui.PlayerView.DemoCatalog.songs();
 
     @Test void journeyMovesFromStartToTargetMood() {
-        var journey = MoodJourneyView.buildJourney(catalogue, "Calm", "Energetic", 6);
+        var journey = aura.ui.MoodJourneyView.buildJourney(catalogue, "Calm", "Energetic", 6);
         assertEquals(6, journey.size());
         assertEquals("calm", journey.get(0).song().getThemeKey());
         assertEquals("energetic", journey.get(5).song().getThemeKey());
@@ -391,14 +393,14 @@ class MoodJourneyTest {
     }
 
     @Test void journeyReverseDirectionEasesEnergy() {
-        var journey = MoodJourneyView.buildJourney(catalogue, "Energetic", "Calm", 6);
+        var journey = aura.ui.MoodJourneyView.buildJourney(catalogue, "Energetic", "Calm", 6);
         assertEquals("energetic", journey.get(0).song().getThemeKey());
         assertEquals("calm", journey.get(5).song().getThemeKey());
         assertTrue(journey.get(0).reason().contains("energy easing"), journey.get(0).reason());
     }
 
     @Test void sameMoodJourneyStaysSteady() {
-        var journey = MoodJourneyView.buildJourney(catalogue, "Happy", "Happy", 4);
+        var journey = aura.ui.MoodJourneyView.buildJourney(catalogue, "Happy", "Happy", 4);
         assertEquals(4, journey.size());
         for (var item : journey) {
             assertEquals("happy", item.song().getThemeKey());
@@ -407,7 +409,7 @@ class MoodJourneyTest {
     }
 
     @Test void emptyCatalogueGivesEmptyJourney() {
-        assertTrue(MoodJourneyView.buildJourney(List.of(), "Calm", "Happy", 6).isEmpty());
-        assertTrue(MoodJourneyView.buildJourney(catalogue, "Calm", "Happy", 0).isEmpty());
+        assertTrue(aura.ui.MoodJourneyView.buildJourney(List.of(), "Calm", "Happy", 6).isEmpty());
+        assertTrue(aura.ui.MoodJourneyView.buildJourney(catalogue, "Calm", "Happy", 0).isEmpty());
     }
 }

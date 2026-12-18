@@ -1,0 +1,232 @@
+package aura.ui;
+
+import javafx.application.Application;
+import javafx.application.Platform;
+import javafx.geometry.Insets;
+import javafx.scene.Scene;
+import javafx.scene.control.Label;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
+import javafx.scene.text.Font;
+import javafx.stage.Stage;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Collections;
+import java.util.Objects;
+import javafx.beans.property.DoubleProperty;
+import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.SimpleDoubleProperty;
+import javafx.beans.property.SimpleObjectProperty;
+import javafx.concurrent.Task;
+import javafx.scene.media.Media;
+import javafx.scene.media.MediaPlayer;
+import javafx.util.Duration;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URI;
+import java.net.URL;
+import java.nio.file.StandardCopyOption;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import javafx.beans.value.ChangeListener;
+import javafx.animation.FadeTransition;
+import javafx.geometry.Pos;
+import javafx.scene.control.*;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
+import javafx.scene.layout.*;
+import javafx.scene.paint.LinearGradient;
+import javafx.scene.paint.Stop;
+import javafx.scene.shape.Circle;
+import javafx.scene.shape.Rectangle;
+import javafx.scene.text.FontWeight;
+import javafx.scene.text.TextAlignment;
+import javafx.stage.FileChooser;
+import aura.model.Song;
+import aura.service.PlaybackService;
+import aura.LibraryService;
+
+/**
+ * Home landing page: hero message, quick mood shortcuts, and playable song
+ * cards for the open-licensed vocal catalogue. Every button works through
+ * the one shared PlaybackService; nothing here is decorative.
+ */
+public class HomeView extends VBox {
+
+    private final List<Song> catalogue;
+    private final PlaybackService service;
+    private final PlayerView playerView;
+    private final Runnable showPlayer;
+    private final Runnable showJourney;
+    private final Runnable showLibrary;
+    private final FlowPane cards = new FlowPane(14, 14);
+    private LibraryService libraryService;
+
+    public HomeView(List<Song> catalogue, PlaybackService service, PlayerView playerView,
+             Runnable showPlayer, Runnable showJourney, Runnable showLibrary) {
+        this.catalogue = catalogue;
+        this.service = service;
+        this.playerView = playerView;
+        this.showPlayer = showPlayer;
+        this.showJourney = showJourney;
+        this.showLibrary = showLibrary;
+        build();
+    }
+
+    public void setLibraryService(LibraryService ls) {
+        this.libraryService = ls;
+        rebuildCards("");
+    }
+
+    private void build() {
+        Label welcome = new Label("Good listening, welcome to AURA");
+        welcome.setFont(Font.font("Segoe UI", FontWeight.EXTRA_BOLD, 30));
+        welcome.setTextFill(Color.WHITE);
+        Label sub = new Label("Real vocal songs from the open library — press Play and watch the whole screen move with the mood.");
+        sub.setFont(Font.font("Segoe UI", 14));
+        sub.setTextFill(Color.web("#cbd5e1"));
+        sub.setWrapText(true);
+        sub.setMaxWidth(720);
+
+        Button playBtn = navButton("▶  Play featured song", true);
+        playBtn.setOnAction(e -> { if (!catalogue.isEmpty()) playSong(catalogue.get(0)); });
+        Button journeyBtn = navButton("✦  Mood Journey", false);
+        journeyBtn.setOnAction(e -> showJourney.run());
+        Button libraryBtn = navButton("♥  My Library", false);
+        libraryBtn.setOnAction(e -> showLibrary.run());
+        HBox heroButtons = new HBox(12, playBtn, journeyBtn, libraryBtn);
+        heroButtons.setAlignment(Pos.CENTER_LEFT);
+
+        TextField search = new TextField();
+        search.setPromptText("Search songs or artists…");
+        search.setPrefWidth(320);
+        search.setStyle("-fx-background-color: rgba(255,255,255,0.12); -fx-background-radius: 14;"
+                + "-fx-text-fill: #e2e8f0; -fx-padding: 9 14 9 14;");
+        search.textProperty().addListener((obs, o, n) -> rebuildCards(n == null ? "" : n.strip().toLowerCase(java.util.Locale.ROOT)));
+        Label moodLabel = new Label("Moods:");
+        moodLabel.setFont(Font.font("Segoe UI", FontWeight.SEMI_BOLD, 13));
+        moodLabel.setTextFill(Color.web("#e2e8f0"));
+        HBox moodRow = new HBox(8, moodLabel);
+        moodRow.setAlignment(Pos.CENTER_LEFT);
+        for (String mood : List.of("Calm", "Classical", "Focus", "Happy", "Energetic")) {
+            Button b = navButton(mood, false);
+            b.setOnAction(e -> { search.setText(""); rebuildCards(mood.toLowerCase(java.util.Locale.ROOT)); });
+            moodRow.getChildren().add(b);
+        }
+        moodRow.setMaxWidth(520);
+        FlowPane moodFlow = new FlowPane(8, 8, moodRow);
+        moodFlow.setPrefWrapLength(560);
+        moodFlow.setMaxWidth(560);
+        VBox searchCol = new VBox(8, search, moodFlow);
+        searchCol.setAlignment(Pos.CENTER_LEFT);
+        HBox searchRow = new HBox(12, searchCol);
+        searchRow.setAlignment(Pos.CENTER_LEFT);
+
+        Label songsTitle = new Label("Songs to listen now");
+        songsTitle.setFont(Font.font("Segoe UI", FontWeight.EXTRA_BOLD, 20));
+        songsTitle.setTextFill(Color.WHITE);
+
+        cards.setPrefWrapLength(760);
+        cards.setMaxWidth(800);
+        cards.setAlignment(Pos.CENTER);
+        rebuildCards("");
+
+        getChildren().addAll(welcome, sub, heroButtons, searchRow, songsTitle, cards);
+        setSpacing(14);
+        setPadding(new Insets(26, 30, 22, 30));
+        setMaxWidth(840);
+        setAlignment(Pos.TOP_LEFT);
+        welcome.setAlignment(Pos.CENTER_LEFT);
+        sub.setAlignment(Pos.CENTER_LEFT);
+        heroButtons.setAlignment(Pos.CENTER_LEFT);
+        songsTitle.setAlignment(Pos.CENTER_LEFT);
+
+        ScrollPane scroller = new ScrollPane(this);
+        scroller.setFitToWidth(true);
+        scroller.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        scroller.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        scroller.setStyle("-fx-background-color: transparent; -fx-background: transparent; -fx-border-width: 0;");
+        // VBox can't be nested in itself; replacement below via wrapper is handled in constructor caller:
+        // (kept simple: this view scrolls from the shell if needed)
+    }
+
+    private static Button navButton(String text, boolean primary) {
+        Button b = new Button(text);
+        b.setFont(Font.font("Segoe UI", FontWeight.BOLD, 13));
+        b.setStyle("-fx-background-radius: 14; -fx-padding: 10 18 10 18; -fx-cursor: hand;"
+                + "-fx-background-color: " + (primary ? "#22d3ee" : "rgba(255,255,255,0.12)") + ";"
+                + "-fx-text-fill: " + (primary ? "#0b1026" : "#e2e8f0") + ";");
+        return b;
+    }
+
+    private void rebuildCards(String filter) {
+        cards.getChildren().clear();
+        for (Song song : catalogue) {
+            String hay = (song.getTitle() + " " + (song.getArtist() == null ? "" : song.getArtist())
+                    + " " + (song.getGenre() == null ? "" : song.getGenre()) + " "
+                    + String.join(" ", song.getMoods()) + " " + (song.getThemeKey() == null ? "" : song.getThemeKey()))
+                    .toLowerCase(java.util.Locale.ROOT);
+            if (filter.isEmpty() || hay.contains(filter)) {
+                cards.getChildren().add(songCard(song));
+            }
+        }
+        if (cards.getChildren().isEmpty()) {
+            Label none = new Label("No songs match. Try another search or mood.");
+            none.setTextFill(Color.web("#94a3b8"));
+            cards.getChildren().add(none);
+        }
+    }
+
+    private VBox songCard(Song song) {
+        Label note = new Label("♪");
+        note.setFont(Font.font("Segoe UI", 34));
+        note.setTextFill(Color.web("#22d3ee"));
+        Label title = new Label(song.getTitle() == null ? "(untitled)" : song.getTitle());
+        title.setFont(Font.font("Segoe UI", FontWeight.BOLD, 15));
+        title.setTextFill(Color.WHITE);
+        title.setWrapText(true);
+        title.setMaxWidth(210);
+        Label artist = new Label((song.getArtist() == null ? "Unknown artist" : song.getArtist())
+                + (song.getGenre() == null || song.getGenre().isBlank() ? "" : " · " + song.getGenre()));
+        artist.setFont(Font.font("Segoe UI", 12));
+        artist.setTextFill(Color.web("#cbd5e1"));
+        artist.setWrapText(true);
+        artist.setMaxWidth(210);
+        Label mood = new Label(String.join(" · ", song.getMoods()));
+        mood.setFont(Font.font("Segoe UI", 11));
+        mood.setTextFill(Color.web("#94a3b8"));
+
+        Button play = navButton("▶ Play", true);
+        play.setOnAction(e -> playSong(song));
+        Button fav = navButton("♥", false);
+        fav.setMinWidth(44);
+        fav.setOnAction(e -> {
+            if (libraryService == null) return;
+            if (libraryService.isFavourite(song)) libraryService.removeFavourite(song.getId());
+            else libraryService.addFavourite(song);
+            rebuildCards("");
+        });
+        HBox row = new HBox(8, play, fav);
+        row.setAlignment(Pos.CENTER_LEFT);
+
+        VBox card = new VBox(6, note, title, artist, mood, row);
+        card.setPrefWidth(232);
+        card.setPadding(new Insets(16));
+        card.setStyle("-fx-background-color: rgba(255,255,255,0.08); -fx-background-radius: 20;"
+                + "-fx-border-color: rgba(255,255,255,0.14); -fx-border-radius: 20; -fx-border-width: 1;");
+        return card;
+    }
+
+    private void playSong(Song song) {
+        playerView.setQueue(catalogue);
+        service.play(song);
+        showPlayer.run();
+    }
+}

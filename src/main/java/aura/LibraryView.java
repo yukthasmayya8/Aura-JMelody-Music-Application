@@ -1,5 +1,9 @@
 package aura;
 
+import aura.model.Song;
+import aura.service.PlaybackService;
+import aura.model.Song.CacheStatus;
+
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;

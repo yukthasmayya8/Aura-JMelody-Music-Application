@@ -1,5 +1,8 @@
 package aura;
 
+import aura.model.Song;
+import aura.model.Song.CacheStatus;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashSet;

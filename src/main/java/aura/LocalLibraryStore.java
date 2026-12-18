@@ -1,5 +1,8 @@
 package aura;
 
+import aura.model.Song;
+import aura.model.Song.CacheStatus;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;

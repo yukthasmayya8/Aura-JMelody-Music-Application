@@ -1,0 +1,474 @@
+[
+  {
+    "songId": "song-calm-06",
+    "playedAtEpochMillis": 1797590097135,
+    "song": {
+      "id": "song-calm-06",
+      "title": "Hallelujah, I'm a Bum",
+      "artist": "Derek Piotr & Dana Borusky",
+      "albumOrCollection": "Internet Archive — Open Licence Catalogue",
+      "genre": "Folk",
+      "moods": [
+        "Calm",
+        "Classical"
+      ],
+      "sourceItemId": "hallelujah-im-a-bum-dana-borusky",
+      "sourceFileName": "Hallelujah%2C%20I%27m%20a%20Bum.mp3",
+      "sourceUrl": "https://archive.org/download/hallelujah-im-a-bum-dana-borusky/Hallelujah%2C%20I%27m%20a%20Bum.mp3",
+      "localCachePath": null,
+      "licenseAttribution": "Derek Piotr, Dana Borusky — CC BY-NC-SA 4.0 via Internet Archive",
+      "themeKey": "calm",
+      "artworkPath": null,
+      "downloadPermitted": true,
+      "cacheStatus": "CACHED"
+    }
+  },
+  {
+    "songId": "song-happy-01",
+    "playedAtEpochMillis": 1797589742223,
+    "song": {
+      "id": "song-happy-01",
+      "title": "Code Monkey",
+      "artist": "Jonathan Coulton",
+      "albumOrCollection": "Internet Archive — Open Licence Catalogue",
+      "genre": "Folk Pop",
+      "moods": [
+        "Happy",
+        "Energetic"
+      ],
+      "sourceItemId": "code-monkey",
+      "sourceFileName": "Code%20Monkey.mp3",
+      "sourceUrl": "https://archive.org/download/code-monkey/Code%20Monkey.mp3",
+      "localCachePath": null,
+      "licenseAttribution": "Jonathan Coulton — Public Domain (CC0 mark) via Internet Archive",
+      "themeKey": "happy",
+      "artworkPath": null,
+      "downloadPermitted": true,
+      "cacheStatus": "CACHED"
+    }
+  },
+  {
+    "songId": "song-happy-01",
+    "playedAtEpochMillis": 1797589681778,
+    "song": {
+      "id": "song-happy-01",
+      "title": "Code Monkey",
+      "artist": "Jonathan Coulton",
+      "albumOrCollection": "Internet Archive — Open Licence Catalogue",
+      "genre": "Folk Pop",
+      "moods": [
+        "Happy",
+        "Energetic"
+      ],
+      "sourceItemId": "code-monkey",
+      "sourceFileName": "Code%20Monkey.mp3",
+      "sourceUrl": "https://archive.org/download/code-monkey/Code%20Monkey.mp3",
+      "localCachePath": null,
+      "licenseAttribution": "Jonathan Coulton — Public Domain (CC0 mark) via Internet Archive",
+      "themeKey": "happy",
+      "artworkPath": null,
+      "downloadPermitted": true,
+      "cacheStatus": "CACHED"
+    }
+  },
+  {
+    "songId": "song-calm-06",
+    "playedAtEpochMillis": 1797589421470,
+    "song": {
+      "id": "song-calm-06",
+      "title": "Hallelujah, I'm a Bum",
+      "artist": "Derek Piotr & Dana Borusky",
+      "albumOrCollection": "Internet Archive — Open Licence Catalogue",
+      "genre": "Folk",
+      "moods": [
+        "Calm",
+        "Classical"
+      ],
+      "sourceItemId": "hallelujah-im-a-bum-dana-borusky",
+      "sourceFileName": "Hallelujah%2C%20I%27m%20a%20Bum.mp3",
+      "sourceUrl": "https://archive.org/download/hallelujah-im-a-bum-dana-borusky/Hallelujah%2C%20I%27m%20a%20Bum.mp3",
+      "localCachePath": null,
+      "licenseAttribution": "Derek Piotr, Dana Borusky — CC BY-NC-SA 4.0 via Internet Archive",
+      "themeKey": "calm",
+      "artworkPath": null,
+      "downloadPermitted": true,
+      "cacheStatus": "CACHED"
+    }
+  },
+  {
+    "songId": "cli-1797567533442",
+    "playedAtEpochMillis": 1797587675924,
+    "song": {
+      "id": "cli-1797567533442",
+      "title": "wallpaper-clip",
+      "artist": "Local file",
+      "albumOrCollection": null,
+      "genre": null,
+      "moods": [],
+      "sourceItemId": null,
+      "sourceFileName": "wallpaper-clip.mp3",
+      "sourceUrl": null,
+      "localCachePath": "C:\\Users\\shrav\\AppData\\Local\\Temp\\opencode\\wallpaper-clip.mp3",
+      "licenseAttribution": null,
+      "themeKey": null,
+      "artworkPath": null,
+      "downloadPermitted": true,
+      "cacheStatus": "CACHED"
+    }
+  },
+  {
+    "songId": "cli-1797567533442",
+    "playedAtEpochMillis": 1797567540077,
+    "song": {
+      "id": "cli-1797567533442",
+      "title": "wallpaper-clip",
+      "artist": "Local file",
+      "albumOrCollection": null,
+      "genre": null,
+      "moods": [],
+      "sourceItemId": null,
+      "sourceFileName": "wallpaper-clip.mp3",
+      "sourceUrl": null,
+      "localCachePath": "C:\\Users\\shrav\\AppData\\Local\\Temp\\opencode\\wallpaper-clip.mp3",
+      "licenseAttribution": null,
+      "themeKey": null,
+      "artworkPath": null,
+      "downloadPermitted": true,
+      "cacheStatus": "CACHED"
+    }
+  },
+  {
+    "songId": "demo-energetic-02",
+    "playedAtEpochMillis": 1797521330462,
+    "song": {
+      "id": "demo-energetic-02",
+      "title": "Neon Pulse",
+      "artist": "AURA Demo Ensemble",
+      "albumOrCollection": "Soundspace Demos",
+      "genre": "Pop",
+      "moods": [
+        "Energetic",
+        "Happy"
+      ],
+      "sourceItemId": null,
+      "sourceFileName": "neon-pulse.wav",
+      "sourceUrl": null,
+      "localCachePath": "audio\\demo\\neon-pulse.wav",
+      "licenseAttribution": "Demo tone generated locally by AURA — royalty-free, no external audio",
+      "themeKey": "energetic",
+      "artworkPath": null,
+      "downloadPermitted": true,
+      "cacheStatus": "CACHED"
+    }
+  },
+  {
+    "songId": "demo-calm-01",
+    "playedAtEpochMillis": 1797521329423,
+    "song": {
+      "id": "demo-calm-01",
+      "title": "Midnight Calm",
+      "artist": "AURA Demo Ensemble",
+      "albumOrCollection": "Soundspace Demos",
+      "genre": "Classical",
+      "moods": [
+        "Calm",
+        "Focus"
+      ],
+      "sourceItemId": null,
+      "sourceFileName": "midnight-calm.wav",
+      "sourceUrl": null,
+      "localCachePath": "audio\\demo\\midnight-calm.wav",
+      "licenseAttribution": "Demo tone generated locally by AURA — royalty-free, no external audio",
+      "themeKey": "calm",
+      "artworkPath": null,
+      "downloadPermitted": true,
+      "cacheStatus": "CACHED"
+    }
+  },
+  {
+    "songId": "demo-energetic-09",
+    "playedAtEpochMillis": 1797521328881,
+    "song": {
+      "id": "demo-energetic-09",
+      "title": "Turbo Drive",
+      "artist": "AURA Demo Ensemble",
+      "albumOrCollection": "Soundspace Demos",
+      "genre": "Dance",
+      "moods": [
+        "Energetic",
+        "Happy"
+      ],
+      "sourceItemId": null,
+      "sourceFileName": "turbo-drive.wav",
+      "sourceUrl": null,
+      "localCachePath": "audio\\demo\\turbo-drive.wav",
+      "licenseAttribution": "Demo tone generated locally by AURA — royalty-free, no external audio",
+      "themeKey": "energetic",
+      "artworkPath": null,
+      "downloadPermitted": true,
+      "cacheStatus": "CACHED"
+    }
+  },
+  {
+    "songId": "demo-happy-08",
+    "playedAtEpochMillis": 1797521328449,
+    "song": {
+      "id": "demo-happy-08",
+      "title": "Bright Skyline",
+      "artist": "AURA Demo Ensemble",
+      "albumOrCollection": "Soundspace Demos",
+      "genre": "Pop",
+      "moods": [
+        "Happy",
+        "Energetic"
+      ],
+      "sourceItemId": null,
+      "sourceFileName": "bright-skyline.wav",
+      "sourceUrl": null,
+      "localCachePath": "audio\\demo\\bright-skyline.wav",
+      "licenseAttribution": "Demo tone generated locally by AURA — royalty-free, no external audio",
+      "themeKey": "happy",
+      "artworkPath": null,
+      "downloadPermitted": true,
+      "cacheStatus": "CACHED"
+    }
+  },
+  {
+    "songId": "demo-focus-07",
+    "playedAtEpochMillis": 1797521327392,
+    "song": {
+      "id": "demo-focus-07",
+      "title": "Deep Work",
+      "artist": "AURA Demo Ensemble",
+      "albumOrCollection": "Soundspace Demos",
+      "genre": "Ambient",
+      "moods": [
+        "Focus"
+      ],
+      "sourceItemId": null,
+      "sourceFileName": "deep-work.wav",
+      "sourceUrl": null,
+      "localCachePath": "audio\\demo\\deep-work.wav",
+      "licenseAttribution": "Demo tone generated locally by AURA — royalty-free, no external audio",
+      "themeKey": "focus",
+      "artworkPath": null,
+      "downloadPermitted": true,
+      "cacheStatus": "CACHED"
+    }
+  },
+  {
+    "songId": "demo-classical-06",
+    "playedAtEpochMillis": 1797521326435,
+    "song": {
+      "id": "demo-classical-06",
+      "title": "Midnight Strings",
+      "artist": "AURA Demo Ensemble",
+      "albumOrCollection": "Soundspace Demos",
+      "genre": "Classical",
+      "moods": [
+        "Classical",
+        "Calm"
+      ],
+      "sourceItemId": null,
+      "sourceFileName": "midnight-strings.wav",
+      "sourceUrl": null,
+      "localCachePath": "audio\\demo\\midnight-strings.wav",
+      "licenseAttribution": "Demo tone generated locally by AURA — royalty-free, no external audio",
+      "themeKey": "classical",
+      "artworkPath": null,
+      "downloadPermitted": true,
+      "cacheStatus": "CACHED"
+    }
+  },
+  {
+    "songId": "demo-calm-05",
+    "playedAtEpochMillis": 1797521324658,
+    "song": {
+      "id": "demo-calm-05",
+      "title": "Morning Stillness",
+      "artist": "AURA Demo Ensemble",
+      "albumOrCollection": "Soundspace Demos",
+      "genre": "Ambient",
+      "moods": [
+        "Calm",
+        "Focus"
+      ],
+      "sourceItemId": null,
+      "sourceFileName": "morning-stillness.wav",
+      "sourceUrl": null,
+      "localCachePath": "audio\\demo\\morning-stillness.wav",
+      "licenseAttribution": "Demo tone generated locally by AURA — royalty-free, no external audio",
+      "themeKey": "calm",
+      "artworkPath": null,
+      "downloadPermitted": true,
+      "cacheStatus": "CACHED"
+    }
+  },
+  {
+    "songId": "demo-happy-04",
+    "playedAtEpochMillis": 1797521322835,
+    "song": {
+      "id": "demo-happy-04",
+      "title": "Sunrise Happy",
+      "artist": "AURA Demo Ensemble",
+      "albumOrCollection": "Soundspace Demos",
+      "genre": "Pop",
+      "moods": [
+        "Happy"
+      ],
+      "sourceItemId": null,
+      "sourceFileName": "sunrise-happy.wav",
+      "sourceUrl": null,
+      "localCachePath": "audio\\demo\\sunrise-happy.wav",
+      "licenseAttribution": "Demo tone generated locally by AURA — royalty-free, no external audio",
+      "themeKey": "happy",
+      "artworkPath": null,
+      "downloadPermitted": true,
+      "cacheStatus": "CACHED"
+    }
+  },
+  {
+    "songId": "demo-focus-03",
+    "playedAtEpochMillis": 1797521321229,
+    "song": {
+      "id": "demo-focus-03",
+      "title": "Focus Flow",
+      "artist": "AURA Demo Ensemble",
+      "albumOrCollection": "Soundspace Demos",
+      "genre": "Ambient",
+      "moods": [
+        "Focus",
+        "Calm"
+      ],
+      "sourceItemId": null,
+      "sourceFileName": "focus-flow.wav",
+      "sourceUrl": null,
+      "localCachePath": "audio\\demo\\focus-flow.wav",
+      "licenseAttribution": "Demo tone generated locally by AURA — royalty-free, no external audio",
+      "themeKey": "focus",
+      "artworkPath": null,
+      "downloadPermitted": true,
+      "cacheStatus": "CACHED"
+    }
+  },
+  {
+    "songId": "demo-energetic-02",
+    "playedAtEpochMillis": 1797521319454,
+    "song": {
+      "id": "demo-energetic-02",
+      "title": "Neon Pulse",
+      "artist": "AURA Demo Ensemble",
+      "albumOrCollection": "Soundspace Demos",
+      "genre": "Pop",
+      "moods": [
+        "Energetic",
+        "Happy"
+      ],
+      "sourceItemId": null,
+      "sourceFileName": "neon-pulse.wav",
+      "sourceUrl": null,
+      "localCachePath": "audio\\demo\\neon-pulse.wav",
+      "licenseAttribution": "Demo tone generated locally by AURA — royalty-free, no external audio",
+      "themeKey": "energetic",
+      "artworkPath": null,
+      "downloadPermitted": true,
+      "cacheStatus": "CACHED"
+    }
+  },
+  {
+    "songId": "demo-calm-01",
+    "playedAtEpochMillis": 1797521316413,
+    "song": {
+      "id": "demo-calm-01",
+      "title": "Midnight Calm",
+      "artist": "AURA Demo Ensemble",
+      "albumOrCollection": "Soundspace Demos",
+      "genre": "Classical",
+      "moods": [
+        "Calm",
+        "Focus"
+      ],
+      "sourceItemId": null,
+      "sourceFileName": "midnight-calm.wav",
+      "sourceUrl": null,
+      "localCachePath": "audio\\demo\\midnight-calm.wav",
+      "licenseAttribution": "Demo tone generated locally by AURA — royalty-free, no external audio",
+      "themeKey": "calm",
+      "artworkPath": null,
+      "downloadPermitted": true,
+      "cacheStatus": "CACHED"
+    }
+  },
+  {
+    "songId": "demo-calm-01",
+    "playedAtEpochMillis": 1797520833455,
+    "song": {
+      "id": "demo-calm-01",
+      "title": "Midnight Calm",
+      "artist": "AURA Demo Ensemble",
+      "albumOrCollection": "Soundspace Demos",
+      "genre": "Classical",
+      "moods": [
+        "Calm",
+        "Focus"
+      ],
+      "sourceItemId": null,
+      "sourceFileName": "midnight-calm.wav",
+      "sourceUrl": null,
+      "localCachePath": "audio\\demo\\midnight-calm.wav",
+      "licenseAttribution": "Demo tone generated locally by AURA — royalty-free, no external audio",
+      "themeKey": "calm",
+      "artworkPath": null,
+      "downloadPermitted": true,
+      "cacheStatus": "CACHED"
+    }
+  },
+  {
+    "songId": "demo-energetic-02",
+    "playedAtEpochMillis": 1797519380719,
+    "song": {
+      "id": "demo-energetic-02",
+      "title": "Neon Pulse",
+      "artist": "AURA Demo Ensemble",
+      "albumOrCollection": "Soundspace Demos",
+      "genre": "Pop",
+      "moods": [
+        "Energetic",
+        "Happy"
+      ],
+      "sourceItemId": null,
+      "sourceFileName": "neon-pulse.wav",
+      "sourceUrl": null,
+      "localCachePath": "audio\\demo\\neon-pulse.wav",
+      "licenseAttribution": "Demo tone generated locally by AURA — royalty-free, no external audio",
+      "themeKey": "energetic",
+      "artworkPath": null,
+      "downloadPermitted": true,
+      "cacheStatus": "CACHED"
+    }
+  },
+  {
+    "songId": "demo-calm-01",
+    "playedAtEpochMillis": 1797519379917,
+    "song": {
+      "id": "demo-calm-01",
+      "title": "Midnight Calm",
+      "artist": "AURA Demo Ensemble",
+      "albumOrCollection": "Soundspace Demos",
+      "genre": "Classical",
+      "moods": [
+        "Calm",
+        "Focus"
+      ],
+      "sourceItemId": null,
+      "sourceFileName": "midnight-calm.wav",
+      "sourceUrl": null,
+      "localCachePath": "audio\\demo\\midnight-calm.wav",
+      "licenseAttribution": "Demo tone generated locally by AURA — royalty-free, no external audio",
+      "themeKey": "calm",
+      "artworkPath": null,
+      "downloadPermitted": true,
+      "cacheStatus": "CACHED"
+    }
+  }
+]

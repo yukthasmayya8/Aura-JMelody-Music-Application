@@ -1,6 +1,9 @@
 package aura;
 
-import aura.PlaybackService.HistoryService;
+import aura.model.Song;
+import aura.model.Song.CacheStatus;
+
+import aura.service.PlaybackService.HistoryService;
 import javafx.util.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
