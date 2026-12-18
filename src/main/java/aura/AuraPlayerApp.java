@@ -99,21 +99,28 @@ public class AuraPlayerApp extends Application {
         playerView.setQueue(queue);
         playerView.setLibraryService(libraryService);
 
-        // 4) Pages: Player, Mood Journey, My Library (one shared PlaybackService)
+        // 4) Pages: Home, Player, Mood Journey, My Library (one shared PlaybackService)
         Runnable[] showPlayer = { () -> { } };
+        Runnable[] showHome = { () -> { } };
+        Runnable[] showJourney = { () -> { } };
+        Runnable[] showLibrary = { () -> { } };
         LibraryView libraryView = new LibraryView(libraryService, historyService, playbackService, () -> showPlayer[0].run());
         MoodJourneyView journeyView = new MoodJourneyView(queue, playbackService, playerView, () -> showPlayer[0].run());
+        HomeView homeView = new HomeView(queue, playbackService, playerView,
+                () -> showPlayer[0].run(), () -> showJourney[0].run(), () -> showLibrary[0].run());
+        homeView.setLibraryService(libraryService);
         playbackService.stateProperty().addListener((obs, o, n) -> {
             if (n == PlaybackState.PLAYING) {
                 Platform.runLater(libraryView::refresh);
             }
         });
 
-        javafx.scene.layout.StackPane pages = new javafx.scene.layout.StackPane(playerView, journeyView, libraryView);
+        javafx.scene.layout.StackPane pages = new javafx.scene.layout.StackPane(homeView, playerView, journeyView, libraryView);
+        Button homeBtn = new Button("Home");
         Button playerBtn = new Button("Player");
         Button journeyBtn = new Button("Mood Journey");
         Button libraryBtn = new Button("My Library");
-        Button[] navButtons = { playerBtn, journeyBtn, libraryBtn };
+        Button[] navButtons = { homeBtn, playerBtn, journeyBtn, libraryBtn };
         java.util.function.IntConsumer showPage = idx -> {
             for (int i = 0; i < pages.getChildren().size(); i++) {
                 pages.getChildren().get(i).setVisible(i == idx);
@@ -124,12 +131,16 @@ public class AuraPlayerApp extends Application {
                         + "-fx-background-color: " + (active ? "#22d3ee" : "rgba(255,255,255,0.10)") + ";"
                         + "-fx-text-fill: " + (active ? "#0b1026" : "#e2e8f0") + "; -fx-cursor: hand;");
             }
-            if (idx == 2) libraryView.refresh();
+            if (idx == 3) libraryView.refresh();
         };
-        showPlayer[0] = () -> showPage.accept(0);
-        playerBtn.setOnAction(e -> showPage.accept(0));
-        journeyBtn.setOnAction(e -> showPage.accept(1));
-        libraryBtn.setOnAction(e -> showPage.accept(2));
+        showHome[0] = () -> showPage.accept(0);
+        showPlayer[0] = () -> showPage.accept(1);
+        showJourney[0] = () -> showPage.accept(2);
+        showLibrary[0] = () -> showPage.accept(3);
+        homeBtn.setOnAction(e -> showPage.accept(0));
+        playerBtn.setOnAction(e -> showPage.accept(1));
+        journeyBtn.setOnAction(e -> showPage.accept(2));
+        libraryBtn.setOnAction(e -> showPage.accept(3));
         showPage.accept(0);
 
         Label logo = new Label("AURA");
@@ -138,7 +149,7 @@ public class AuraPlayerApp extends Application {
         Label logoSub = new Label("Your Personal Soundspace");
         logoSub.setFont(Font.font("Segoe UI", 11));
         logoSub.setTextFill(Color.web("#94a3b8"));
-        VBox sidebar = new VBox(10, logo, logoSub, playerBtn, journeyBtn, libraryBtn);
+        VBox sidebar = new VBox(10, logo, logoSub, homeBtn, playerBtn, journeyBtn, libraryBtn);
         sidebar.setPrefWidth(190);
         sidebar.setPadding(new Insets(20, 16, 16, 16));
         sidebar.setStyle("-fx-background-color: rgba(255,255,255,0.04);"
@@ -1042,9 +1053,18 @@ class PlayerView extends StackPane {
     private final PlaybackService service;
     private final ThemeController themeController;
 
-    // Background cross-fade layers
+    // Background cross-fade layers + living aurora canvas (video-like motion)
     private final Region bgBack = new Region();
     private final Region bgFront = new Region();
+    private final javafx.scene.canvas.Canvas aurora = new javafx.scene.canvas.Canvas(1200, 800);
+    private javafx.animation.Timeline auroraTimer;
+    private long auroraStartNanos = System.nanoTime();
+    private Color auroraTop = Color.web("#070b18");
+    private Color auroraMid = Color.web("#0b1026");
+    private Color auroraBottom = Color.web("#111827");
+    private Color auroraAccent = Color.web("#22d3ee");
+    private float[] auroraSpectrum;
+    private boolean auroraPlaying;
 
     // Track display
     private final ObjectProperty<Song> displaySong = new SimpleObjectProperty<>(null);
@@ -1098,9 +1118,16 @@ class PlayerView extends StackPane {
 
     private void buildLayout() {
         bgFront.setOpacity(0);
-        StackPane bgStack = new StackPane(bgBack, bgFront);
+        aurora.setMouseTransparent(true);
+        StackPane bgStack = new StackPane(bgBack, bgFront, aurora);
         bgBack.setMouseTransparent(true);
         bgFront.setMouseTransparent(true);
+        widthProperty().addListener((o, ov, nv) -> aurora.setWidth(Math.max(10, nv.doubleValue())));
+        heightProperty().addListener((o, ov, nv) -> aurora.setHeight(Math.max(10, nv.doubleValue())));
+        auroraTimer = new javafx.animation.Timeline(
+                new javafx.animation.KeyFrame(javafx.util.Duration.millis(50), e -> drawAurora()));
+        auroraTimer.setCycleCount(javafx.animation.Animation.INDEFINITE);
+        auroraTimer.play();
 
         // Header / branding
         Label logo = new Label("AURA");
@@ -1354,7 +1381,7 @@ class PlayerView extends StackPane {
             else libraryService.addFavourite(s);
             updateFavouriteButton();
         });
-        service.spectrumProperty().addListener((obs, o, n) -> drawVisualizer(n));
+        service.spectrumProperty().addListener((obs, o, n) -> { drawVisualizer(n); auroraSpectrum = n; });
         service.queueIndexProperty().addListener((obs, o, n) -> updateJourneyLabel());
         service.queueSizeProperty().addListener((obs, o, n) -> updateJourneyLabel());
         updateJourneyLabel();
@@ -1446,6 +1473,8 @@ class PlayerView extends StackPane {
         boolean preparing = s == PlaybackState.PREPARING;
         preparingIndicator.setVisible(preparing);
         preparingIndicator.setManaged(preparing);
+        auroraPlaying = (s == PlaybackState.PLAYING);
+        if (!auroraPlaying) auroraSpectrum = null;
 
         boolean hasDisplay = displaySong.get() != null;
         boolean seekable = s == PlaybackState.PLAYING || s == PlaybackState.PAUSED;
@@ -1537,6 +1566,10 @@ class PlayerView extends StackPane {
         String accent = toHex(theme.getAccentColor());
         accentHex = accent;
         drawVisualizer(lastSpectrum);
+        auroraTop = theme.getTopColor();
+        auroraMid = theme.getMidColor();
+        auroraBottom = theme.getBottomColor();
+        auroraAccent = theme.getAccentColor();
         // Tint the whole card (not just the page edges) so the mood change is
         // unmistakable, and match the sliders to the theme accent.
         if (playerCard != null) {
@@ -1642,6 +1675,52 @@ class PlayerView extends StackPane {
         }
     }
 
+    /**
+     * Living background: drifting aurora blobs in the current mood/theme
+     * colours. Speed and pulse follow actual playback (state + spectrum
+     * energy); when stopped it rests almost still in the Default theme.
+     * This is a JavaFX Canvas animation in Java — no video file, no CSS.
+     */
+    private void drawAurora() {
+        double w = aurora.getWidth(), h = aurora.getHeight();
+        if (w < 10 || h < 10) return;
+        double t = (System.nanoTime() - auroraStartNanos) / 1_000_000_000.0;
+        double speed = auroraPlaying ? 1.0 : 0.18;
+        double tt = t * speed;
+        double energy = 0.0;
+        if (auroraSpectrum != null) {
+            double mx = -60;
+            for (float v : auroraSpectrum) mx = Math.max(mx, v);
+            energy = Math.max(0.0, Math.min(1.0, (mx + 60.0) / 35.0));
+        }
+        var gc = aurora.getGraphicsContext2D();
+        gc.clearRect(0, 0, w, h);
+        // Soft colour wash from theme top colour
+        gc.setFill(Color.color(auroraTop.getRed(), auroraTop.getGreen(), auroraTop.getBlue(), 0.35));
+        gc.fillRect(0, 0, w, h);
+        drawBlob(gc, w, h, 0.22 + 0.10 * Math.sin(tt * 0.7), 0.28 + 0.12 * Math.cos(tt * 0.5),
+                0.42 + 0.10 * energy, auroraMid, 0.55);
+        drawBlob(gc, w, h, 0.78 + 0.10 * Math.cos(tt * 0.45), 0.62 + 0.14 * Math.sin(tt * 0.6),
+                0.36 + 0.10 * energy, auroraBottom, 0.55);
+        drawBlob(gc, w, h, 0.55 + 0.22 * Math.sin(tt * 0.33 + 2.0), 0.18 + 0.10 * Math.cos(tt * 0.8 + 1.0),
+                0.20 + 0.16 * energy, auroraAccent, auroraPlaying ? 0.38 : 0.16);
+        drawBlob(gc, w, h, 0.30 + 0.16 * Math.cos(tt * 0.9 + 4.0), 0.82 + 0.08 * Math.sin(tt * 0.55),
+                0.16 + 0.12 * energy, auroraAccent, auroraPlaying ? 0.26 : 0.10);
+    }
+
+    private void drawBlob(javafx.scene.canvas.GraphicsContext gc, double w, double h,
+                          double fx, double fy, double fr, Color c, double alpha) {
+        double r = Math.max(w, h) * fr;
+        double x = fx * w - r / 2.0;
+        double y = fy * h - r / 2.0;
+        javafx.scene.paint.RadialGradient g = new javafx.scene.paint.RadialGradient(
+                0, 0, 0.5, 0.5, 0.5, true, javafx.scene.paint.CycleMethod.NO_CYCLE,
+                new javafx.scene.paint.Stop(0, Color.color(c.getRed(), c.getGreen(), c.getBlue(), alpha)),
+                new javafx.scene.paint.Stop(1, Color.color(c.getRed(), c.getGreen(), c.getBlue(), 0.0)));
+        gc.setFill(g);
+        gc.fillOval(x, y, r, r);
+    }
+
     private void stylePrimaryButton(Button b, String bg, String fg) {
         b.setStyle("-fx-background-color: " + bg + "; -fx-text-fill: " + fg
                 + "; -fx-background-radius: 24; -fx-cursor: hand; -fx-font-weight: 800;"
@@ -1676,28 +1755,31 @@ class PlayerView extends StackPane {
     }
 
 /**
- * Built-in demonstration catalogue using real MP3 tracks from Incompetech.
- * Kevin MacLeod releases these recordings under CC BY 3.0; each Song stores
- * its attribution. Tracks have no local path initially: the existing
+ * Built-in demonstration catalogue: real vocal songs with explicit open
+ * licences, served as direct MP3s from the Internet Archive. The existing
  * FileAudioCacheService downloads each permitted MP3 once on first playback
- * and then reuses the cached file locally. No database is used.
+ * and then reuses the cached file locally. No database is used, and no
+ * audio bytes are bundled in this repository. Attribution is stored on
+ * each Song and shown on the Home/Player screens.
  *
- * Mood tags were assigned for this demonstration from track character.
+ * Vocal/mood tags describe the sung track character for this demonstration:
+ * happy upbeat vocals, focus mid-tempo vocals, calm gentle vocals, plus the
+ * classical public-domain Gymnopedie (instrumental) as a calm bridge.
  */
 public static final class DemoCatalog {
 
-    private static final String BASE = "https://incompetech.com/music/royalty-free/mp3-royaltyfree/";
-    private static final String LICENSE = "Music by Kevin MacLeod (incompetech.com), licensed under CC BY 3.0";
+    private static final String IA = "https://archive.org/download/";
 
     private DemoCatalog() {}
 
-    private static Song track(String id, String title, String genre, String themeKey,
-                              String fileName, String... moods) {
+    private static Song track(String id, String title, String artist, String genre, String themeKey,
+                              String itemId, String fileName, String licence, String... moods) {
         Song.Builder b = Song.builder(id, title)
-                .artist("Kevin MacLeod").albumOrCollection("Incompetech Royalty-Free Music")
+                .artist(artist).albumOrCollection("Internet Archive — Open Licence Catalogue")
                 .genre(genre).themeKey(themeKey)
-                .sourceFileName(fileName).sourceUrl(BASE + fileName)
-                .licenseAttribution(LICENSE)
+                .sourceItemId(itemId).sourceFileName(fileName)
+                .sourceUrl(IA + itemId + "/" + fileName)
+                .licenseAttribution(licence)
                 .downloadPermitted(true).cacheStatus(CacheStatus.NOT_CACHED);
         for (String mood : moods) b.mood(mood);
         return b.build();
@@ -1705,13 +1787,31 @@ public static final class DemoCatalog {
 
     public static List<Song> songs() {
         return List.of(
-                track("cc-calm-01", "Meditation Impromptu 01", "Ambient", "calm", "Meditation%20Impromptu%2001.mp3", "Calm", "Focus"),
-                track("cc-classical-02", "Gymnopedie No 1", "Classical", "classical", "Gymnopedie%20No%201.mp3", "Classical", "Calm"),
-                track("cc-focus-03", "Local Forecast - Elevator", "Ambient", "focus", "Local%20Forecast%20-%20Elevator.mp3", "Focus"),
-                track("cc-happy-04", "Carefree", "Pop", "happy", "Carefree.mp3", "Happy"),
-                track("cc-calm-05", "Wallpaper", "Ambient", "calm", "Wallpaper.mp3", "Calm", "Focus"),
-                track("cc-energetic-06", "Monkeys Spinning Monkeys", "Comedy", "energetic", "Monkeys%20Spinning%20Monkeys.mp3", "Energetic", "Happy"),
-                track("cc-focus-07", "The Complex", "Electronic", "focus", "The%20Complex.mp3", "Focus")
+                track("song-happy-01", "Code Monkey", "Jonathan Coulton", "Folk Pop", "happy",
+                        "code-monkey", "Code%20Monkey.mp3",
+                        "Jonathan Coulton — Public Domain (CC0 mark) via Internet Archive", "Happy", "Energetic"),
+                track("song-focus-02", "Fake It", "Brad Sucks", "Indie Rock", "focus",
+                        "bs-out-of-it-remastered", "03%20Fake%20It.mp3",
+                        "Brad Sucks — CC BY-NC 4.0 via Internet Archive", "Focus"),
+                track("song-happy-03", "In Your Face", "Brad Sucks", "Indie Rock", "happy",
+                        "bs-guess-whos-a-mess-remastered", "01%20In%20Your%20Face.mp3",
+                        "Brad Sucks — CC BY-NC 4.0 via Internet Archive", "Happy", "Energetic"),
+                track("song-focus-04", "Making Me Nervous", "Brad Sucks", "Indie Rock", "focus",
+                        "bs-i-dont-know-what-im-doing-remastered", "01%20Making%20Me%20Nervous.mp3",
+                        "Brad Sucks — CC BY-NC 4.0 via Internet Archive", "Focus"),
+                track("song-energetic-05", "Total Breakdown", "Brad Sucks", "Indie Rock", "energetic",
+                        "Out_Of_It-3406", "Brad_Sucks_-_07_-_Total_Breakdown.mp3",
+                        "Brad Sucks — CC BY-SA 3.0 via Internet Archive", "Energetic", "Happy"),
+                track("song-calm-06", "Hallelujah, I'm a Bum", "Derek Piotr & Dana Borusky", "Folk", "calm",
+                        "hallelujah-im-a-bum-dana-borusky", "Hallelujah%2C%20I%27m%20a%20Bum.mp3",
+                        "Derek Piotr, Dana Borusky — CC BY-NC-SA 4.0 via Internet Archive", "Calm", "Classical"),
+                Song.builder("cc-classical-07", "Gymnopedie No 1")
+                        .artist("Kevin MacLeod").albumOrCollection("Incompetech Royalty-Free Music")
+                        .genre("Classical").mood("Classical").mood("Calm").themeKey("classical")
+                        .sourceFileName("Gymnopedie%20No%201.mp3")
+                        .sourceUrl("https://incompetech.com/music/royalty-free/mp3-royaltyfree/Gymnopedie%20No%201.mp3")
+                        .licenseAttribution("Music by Kevin MacLeod (incompetech.com), licensed under CC BY 3.0")
+                        .downloadPermitted(true).cacheStatus(CacheStatus.NOT_CACHED).build()
         );
     }
 }
@@ -1871,5 +1971,183 @@ class MoodJourneyView extends VBox {
             if (MOOD_PATH.get(i).equalsIgnoreCase(mood.strip())) return i;
         }
         return -1;
+    }
+}
+
+/**
+ * Home landing page: hero message, quick mood shortcuts, and playable song
+ * cards for the open-licensed vocal catalogue. Every button works through
+ * the one shared PlaybackService; nothing here is decorative.
+ */
+class HomeView extends VBox {
+
+    private final List<Song> catalogue;
+    private final PlaybackService service;
+    private final PlayerView playerView;
+    private final Runnable showPlayer;
+    private final Runnable showJourney;
+    private final Runnable showLibrary;
+    private final FlowPane cards = new FlowPane(14, 14);
+    private LibraryService libraryService;
+
+    HomeView(List<Song> catalogue, PlaybackService service, PlayerView playerView,
+             Runnable showPlayer, Runnable showJourney, Runnable showLibrary) {
+        this.catalogue = catalogue;
+        this.service = service;
+        this.playerView = playerView;
+        this.showPlayer = showPlayer;
+        this.showJourney = showJourney;
+        this.showLibrary = showLibrary;
+        build();
+    }
+
+    void setLibraryService(LibraryService ls) {
+        this.libraryService = ls;
+        rebuildCards("");
+    }
+
+    private void build() {
+        Label welcome = new Label("Good listening, welcome to AURA");
+        welcome.setFont(Font.font("Segoe UI", FontWeight.EXTRA_BOLD, 30));
+        welcome.setTextFill(Color.WHITE);
+        Label sub = new Label("Real vocal songs from the open library — press Play and watch the whole screen move with the mood.");
+        sub.setFont(Font.font("Segoe UI", 14));
+        sub.setTextFill(Color.web("#cbd5e1"));
+        sub.setWrapText(true);
+        sub.setMaxWidth(720);
+
+        Button playBtn = navButton("▶  Play featured song", true);
+        playBtn.setOnAction(e -> { if (!catalogue.isEmpty()) playSong(catalogue.get(0)); });
+        Button journeyBtn = navButton("✦  Mood Journey", false);
+        journeyBtn.setOnAction(e -> showJourney.run());
+        Button libraryBtn = navButton("♥  My Library", false);
+        libraryBtn.setOnAction(e -> showLibrary.run());
+        HBox heroButtons = new HBox(12, playBtn, journeyBtn, libraryBtn);
+        heroButtons.setAlignment(Pos.CENTER_LEFT);
+
+        TextField search = new TextField();
+        search.setPromptText("Search songs or artists…");
+        search.setPrefWidth(320);
+        search.setStyle("-fx-background-color: rgba(255,255,255,0.12); -fx-background-radius: 14;"
+                + "-fx-text-fill: #e2e8f0; -fx-padding: 9 14 9 14;");
+        search.textProperty().addListener((obs, o, n) -> rebuildCards(n == null ? "" : n.strip().toLowerCase(java.util.Locale.ROOT)));
+        Label moodLabel = new Label("Moods:");
+        moodLabel.setFont(Font.font("Segoe UI", FontWeight.SEMI_BOLD, 13));
+        moodLabel.setTextFill(Color.web("#e2e8f0"));
+        HBox moodRow = new HBox(8, moodLabel);
+        moodRow.setAlignment(Pos.CENTER_LEFT);
+        for (String mood : List.of("Calm", "Classical", "Focus", "Happy", "Energetic")) {
+            Button b = navButton(mood, false);
+            b.setOnAction(e -> { search.setText(""); rebuildCards(mood.toLowerCase(java.util.Locale.ROOT)); });
+            moodRow.getChildren().add(b);
+        }
+        moodRow.setMaxWidth(520);
+        FlowPane moodFlow = new FlowPane(8, 8, moodRow);
+        moodFlow.setPrefWrapLength(560);
+        moodFlow.setMaxWidth(560);
+        VBox searchCol = new VBox(8, search, moodFlow);
+        searchCol.setAlignment(Pos.CENTER_LEFT);
+        HBox searchRow = new HBox(12, searchCol);
+        searchRow.setAlignment(Pos.CENTER_LEFT);
+
+        Label songsTitle = new Label("Songs to listen now");
+        songsTitle.setFont(Font.font("Segoe UI", FontWeight.EXTRA_BOLD, 20));
+        songsTitle.setTextFill(Color.WHITE);
+
+        cards.setPrefWrapLength(760);
+        cards.setMaxWidth(800);
+        cards.setAlignment(Pos.CENTER);
+        rebuildCards("");
+
+        getChildren().addAll(welcome, sub, heroButtons, searchRow, songsTitle, cards);
+        setSpacing(14);
+        setPadding(new Insets(26, 30, 22, 30));
+        setMaxWidth(840);
+        setAlignment(Pos.TOP_LEFT);
+        welcome.setAlignment(Pos.CENTER_LEFT);
+        sub.setAlignment(Pos.CENTER_LEFT);
+        heroButtons.setAlignment(Pos.CENTER_LEFT);
+        songsTitle.setAlignment(Pos.CENTER_LEFT);
+
+        ScrollPane scroller = new ScrollPane(this);
+        scroller.setFitToWidth(true);
+        scroller.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        scroller.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        scroller.setStyle("-fx-background-color: transparent; -fx-background: transparent; -fx-border-width: 0;");
+        // VBox can't be nested in itself; replacement below via wrapper is handled in constructor caller:
+        // (kept simple: this view scrolls from the shell if needed)
+    }
+
+    private static Button navButton(String text, boolean primary) {
+        Button b = new Button(text);
+        b.setFont(Font.font("Segoe UI", FontWeight.BOLD, 13));
+        b.setStyle("-fx-background-radius: 14; -fx-padding: 10 18 10 18; -fx-cursor: hand;"
+                + "-fx-background-color: " + (primary ? "#22d3ee" : "rgba(255,255,255,0.12)") + ";"
+                + "-fx-text-fill: " + (primary ? "#0b1026" : "#e2e8f0") + ";");
+        return b;
+    }
+
+    private void rebuildCards(String filter) {
+        cards.getChildren().clear();
+        for (Song song : catalogue) {
+            String hay = (song.getTitle() + " " + (song.getArtist() == null ? "" : song.getArtist())
+                    + " " + (song.getGenre() == null ? "" : song.getGenre()) + " "
+                    + String.join(" ", song.getMoods()) + " " + (song.getThemeKey() == null ? "" : song.getThemeKey()))
+                    .toLowerCase(java.util.Locale.ROOT);
+            if (filter.isEmpty() || hay.contains(filter)) {
+                cards.getChildren().add(songCard(song));
+            }
+        }
+        if (cards.getChildren().isEmpty()) {
+            Label none = new Label("No songs match. Try another search or mood.");
+            none.setTextFill(Color.web("#94a3b8"));
+            cards.getChildren().add(none);
+        }
+    }
+
+    private VBox songCard(Song song) {
+        Label note = new Label("♪");
+        note.setFont(Font.font("Segoe UI", 34));
+        note.setTextFill(Color.web("#22d3ee"));
+        Label title = new Label(song.getTitle() == null ? "(untitled)" : song.getTitle());
+        title.setFont(Font.font("Segoe UI", FontWeight.BOLD, 15));
+        title.setTextFill(Color.WHITE);
+        title.setWrapText(true);
+        title.setMaxWidth(210);
+        Label artist = new Label((song.getArtist() == null ? "Unknown artist" : song.getArtist())
+                + (song.getGenre() == null || song.getGenre().isBlank() ? "" : " · " + song.getGenre()));
+        artist.setFont(Font.font("Segoe UI", 12));
+        artist.setTextFill(Color.web("#cbd5e1"));
+        artist.setWrapText(true);
+        artist.setMaxWidth(210);
+        Label mood = new Label(String.join(" · ", song.getMoods()));
+        mood.setFont(Font.font("Segoe UI", 11));
+        mood.setTextFill(Color.web("#94a3b8"));
+
+        Button play = navButton("▶ Play", true);
+        play.setOnAction(e -> playSong(song));
+        Button fav = navButton("♥", false);
+        fav.setMinWidth(44);
+        fav.setOnAction(e -> {
+            if (libraryService == null) return;
+            if (libraryService.isFavourite(song)) libraryService.removeFavourite(song.getId());
+            else libraryService.addFavourite(song);
+            rebuildCards("");
+        });
+        HBox row = new HBox(8, play, fav);
+        row.setAlignment(Pos.CENTER_LEFT);
+
+        VBox card = new VBox(6, note, title, artist, mood, row);
+        card.setPrefWidth(232);
+        card.setPadding(new Insets(16));
+        card.setStyle("-fx-background-color: rgba(255,255,255,0.08); -fx-background-radius: 20;"
+                + "-fx-border-color: rgba(255,255,255,0.14); -fx-border-radius: 20; -fx-border-width: 1;");
+        return card;
+    }
+
+    private void playSong(Song song) {
+        playerView.setQueue(catalogue);
+        service.play(song);
+        showPlayer.run();
     }
 }

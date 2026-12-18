@@ -1,15 +1,20 @@
 # AURA — JMelody Music Application
 
 AURA is a JavaFX desktop music player with real `MediaPlayer` playback, a
-dynamic background that follows the *actually playing* song, a Mood Journey
-that builds a queue between two moods, and a local library of favourites
-and recently played tracks. The demonstration catalogue uses real MP3s
-from Incompetech under CC BY 3.0; each track downloads once through the
-existing Java cache service and is then reused locally. No database.
+living animated background that moves with the *actually playing* song's
+mood, a Mood Journey that builds a queue between two moods, and a local
+library of favourites and recently played tracks. The demonstration
+catalogue uses real vocal songs with open licences (Internet Archive /
+Incompetech direct MP3s); each track downloads once through the existing
+Java cache service and is then reused locally. No database.
 
 ## Screenshots
 
-**Player** — Live Aura visualizer, playback-synchronised Calm theme, favourite toggle:
+**Home** — landing page with search, mood shortcuts, and playable vocal-song cards:
+
+![AURA Home](screenshots/home.png)
+
+**Player** — real vocal song playing over the living animated Happy background, Live Aura visualizer, favourite toggle:
 
 ![AURA Player](screenshots/player.png)
 
@@ -23,16 +28,21 @@ existing Java cache service and is then reused locally. No database.
 
 ## What's new in this demo
 
-- One window with a sidebar: **Player**, **Mood Journey**, **My Library**.
+- One window with a sidebar: **Home**, **Player**, **Mood Journey**, **My Library**.
   Unfinished screens are not shown — every visible button works.
 - **Mood Journey**: pick a start and target mood; AURA generates a short
   queue that moves between them, explains each step in one line, and plays
   through it automatically.
 - **Live Aura**: a spectrum visualizer driven by JavaFX
   `AudioSpectrumListener`, tinted with the current theme accent.
-- Built-in catalogue of real open-licensed MP3s by Kevin MacLeod
-  (Incompetech, CC BY 3.0) across Calm, Classical, Focus, Happy, and
-  Energetic. Tracks are cached locally after their first download.
+- Built-in catalogue of real **vocal songs** with open licences:
+  Jonathan Coulton (Public Domain), Brad Sucks (CC BY-NC 4.0 / CC BY-SA 3.0),
+  Derek Piotr & Dana Borusky (CC BY-NC-SA 4.0), plus Kevin MacLeod's
+  *Gymnopedie No 1* (CC BY 3.0) as a classical bridge. Tracks are cached
+  locally after their first download.
+- **Living background (video-like, no video file):** drifting aurora blobs
+  in the current mood colours; speed/pulse follow actual PLAYING and the
+  spectrum energy. Pause slows it, Stop returns to near-still Default.
 - Favourite (♥) button on the player, wired to My Library.
 - Build fixed for a fresh clone: the missing `org.json` dependency used by
   `CatalogueService` is now declared in `pom.xml`.
@@ -53,9 +63,10 @@ the player (MP3, WAV, M4A, AAC, AIFF).
 
 ## 2-minute demo script
 
-1. **Player (0:00)** — Click a queue song: details preview, background
-   unchanged. Press **Play**: audio starts, background cross-fades to the
-   song's theme, and the caption explains why (e.g. `themeKey='calm'`).
+1. **Home (0:00)** — Search or tap a mood chip, then press **▶ Play** on a
+   vocal song card (e.g. *Code Monkey*). The Player opens, real singing
+   starts, and the whole background becomes a moving purple Happy aurora.
+   Clicking/previewing alone never changes the background.
 2. **Controls (0:30)** — Pause (theme stays), Resume, drag Seek and Volume,
    click ♥ to favourite the track, then **Stop** (default navy returns).
 3. **Mood Journey (1:00)** — Choose From **Calm** To **Energetic**,
@@ -71,8 +82,10 @@ the player (MP3, WAV, M4A, AAC, AIFF).
 
 Theme priority (deterministic): `themeKey` → `genre` → first matching
 `mood` → Default. It applies only on actual playback: selecting a song
-never changes it, pause retains it, and stop/completion/error restore
-the default navy theme.
+never changes it, pause retains its colours (motion slows), and
+stop/completion/error restore the default navy theme at rest.
+The animated aurora is drawn every 50 ms on a JavaFX Canvas from the
+theme colours plus spectrum energy — it is not a video file.
 
 ## Tests
 
@@ -88,17 +101,19 @@ on the network.
 
 ## Limitations
 
-- Catalogue tracks are real Incompetech MP3s licensed CC BY 3.0 to
-  Kevin MacLeod; attribution is stored on each song and shown in player
-  metadata. First playback of each track needs internet; later plays use
-  the local cache. On networks/JDKs that reject the source certificate,
-  the player shows a clear TLS/download error instead of faking playback.
+- Catalogue tracks are real vocal MP3s with the explicit open licences
+  listed above; attribution is stored on each song. First playback of
+  each track needs internet; later plays use the local cache. On
+  networks/JDKs that reject the source certificate, the player shows a
+  clear TLS/download error instead of faking playback.
 - JavaFX `MediaPlayer` on this platform rejects OGG files, so the
   catalogue uses MP3 only (verified by a local MediaPlayer probe).
 - Mood Journey builds from the built-in catalogue only.
 - Favourites and history are stored locally in `data/` on this device.
-- The Home/Discovery and Explore code from earlier team work is present
-  in the repository but is not wired into this demo shell.
+- An earlier Internet Archive search-based Home/Explore implementation
+  (`HomeView`/`CatalogueService` in `musicplayer.*` packages) remains
+  in the repository history/files but is not the demo Home page; the
+  demo Home uses the curated catalogue above.
 - Live Aura bars respond to real music; on a machine with no audible
   output/silent device they can stay near the floor despite playback.
 

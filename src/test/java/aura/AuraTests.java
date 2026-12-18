@@ -183,21 +183,29 @@ class SongAndDemoTest {
     @Test void openLicensedCatalogueIsCompleteAndDownloadable() {
         List<Song> songs = PlayerView.DemoCatalog.songs();
         assertEquals(7, songs.size());
-        assertEquals("calm", songs.get(0).getThemeKey());
-        assertEquals("classical", songs.get(1).getThemeKey());
-        assertEquals("focus", songs.get(2).getThemeKey());
-        assertEquals("happy", songs.get(3).getThemeKey());
-        assertEquals("calm", songs.get(4).getThemeKey());
-        assertEquals("energetic", songs.get(5).getThemeKey());
-        assertEquals("focus", songs.get(6).getThemeKey());
+        assertEquals("happy", songs.get(0).getThemeKey());
+        assertEquals("focus", songs.get(1).getThemeKey());
+        assertEquals("happy", songs.get(2).getThemeKey());
+        assertEquals("focus", songs.get(3).getThemeKey());
+        assertEquals("energetic", songs.get(4).getThemeKey());
+        assertEquals("calm", songs.get(5).getThemeKey());
+        assertEquals("classical", songs.get(6).getThemeKey());
         for (Song s : songs) {
-            assertTrue(s.getSourceUrl().startsWith("https://incompetech.com/"), s.getSourceUrl());
+            assertTrue(s.getSourceUrl().startsWith("https://archive.org/download/")
+                    || s.getSourceUrl().startsWith("https://incompetech.com/"), s.getSourceUrl());
             assertTrue(s.getSourceUrl().endsWith(".mp3"), s.getSourceUrl());
             assertTrue(s.isDownloadPermitted(), s.getTitle());
             assertEquals(CacheStatus.NOT_CACHED, s.getCacheStatus(), s.getTitle());
-            assertTrue(s.getLicenseAttribution().contains("CC BY 3.0"), s.getLicenseAttribution());
-            assertFalse(s.hasLocalFile(), "catalogue must start uncached, not point at generated tones: " + s.getTitle());
+            assertTrue(s.getLicenseAttribution().contains("CC ")
+                    || s.getLicenseAttribution().contains("Public Domain"), s.getLicenseAttribution());
+            assertFalse(s.hasLocalFile(), "catalogue must start uncached (no generated tones): " + s.getTitle());
+            // Vocal songs: first six must carry a real named artist (not the old demo ensemble).
+            if (!s.getId().startsWith("cc-classical")) {
+                assertTrue(s.getArtist() != null && !s.getArtist().isBlank(), s.getTitle());
+            }
         }
+        assertEquals("Jonathan Coulton", songs.get(0).getArtist());
+        assertEquals("Brad Sucks", songs.get(1).getArtist());
     }
 }
 
