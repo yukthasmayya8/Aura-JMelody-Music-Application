@@ -5,6 +5,7 @@ import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
+import javafx.scene.control.Slider;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
@@ -70,6 +71,9 @@ public class HomeView extends VBox {
     private final FlowPane cards = new FlowPane(14, 14);
     private LibraryService libraryService;
     private TextField searchField;
+    private aura.store.ListeningStats stats;
+    private Slider stretchSlider;
+    private FlowPane stretchCards;
 
     public HomeView(List<Song> catalogue, PlaybackService service, PlayerView playerView,
              Runnable showPlayer, Runnable showJourney, Runnable showLibrary) {
@@ -85,6 +89,53 @@ public class HomeView extends VBox {
     public void setLibraryService(LibraryService ls) {
         this.libraryService = ls;
         rebuildCards("");
+    }
+
+    /** Phase 4: Stretch Me needs the real play counts from My Listening. */
+    public void setStats(aura.store.ListeningStats stats) {
+        this.stats = stats;
+        refreshStretch();
+    }
+
+    /** Re-run the Familiar ↔ Surprise recommender (also called on page show). */
+    public void refreshStretch() {
+        if (stretchCards == null || stretchSlider == null) return;
+        stretchCards.getChildren().clear();
+        java.util.Map<String, Integer> counts = stats == null ? java.util.Map.of() : stats.playCounts();
+        for (aura.service.StretchMe.Recommendation rec
+                : aura.service.StretchMe.select(catalogue, counts, stretchSlider.getValue(), 5)) {
+            stretchCards.getChildren().add(stretchCard(rec));
+        }
+        if (stretchCards.getChildren().isEmpty()) {
+            Label none = new Label("No songs to stretch across yet.");
+            none.setTextFill(Color.web("#94a3b8"));
+            stretchCards.getChildren().add(none);
+        }
+    }
+
+    private VBox stretchCard(aura.service.StretchMe.Recommendation rec) {
+        Song song = rec.song();
+        Label title = new Label(song.getTitle() == null ? "(untitled)" : song.getTitle());
+        title.setFont(Font.font("Segoe UI", FontWeight.BOLD, 14));
+        title.setTextFill(Color.WHITE);
+        title.setWrapText(true);
+        title.setMaxWidth(210);
+        Label artist = new Label(song.getArtist() == null ? "Unknown artist" : song.getArtist());
+        artist.setFont(Font.font("Segoe UI", 12));
+        artist.setTextFill(Color.web("#cbd5e1"));
+        Label reason = new Label(rec.reason());
+        reason.setFont(Font.font("Segoe UI", 11.5));
+        reason.setTextFill(Color.web("#a5b4fc"));
+        reason.setWrapText(true);
+        reason.setMaxWidth(210);
+        Button play = navButton("▶ Play", true);
+        play.setOnAction(e -> playSong(song));
+        VBox card = new VBox(5, title, artist, reason, play);
+        card.setPrefWidth(232);
+        card.setPadding(new Insets(14));
+        card.setStyle("-fx-background-color: rgba(34,211,238,0.08); -fx-background-radius: 18;"
+                + "-fx-border-color: rgba(34,211,238,0.35); -fx-border-radius: 18; -fx-border-width: 1;");
+        return card;
     }
 
     private void build() {
@@ -132,8 +183,35 @@ public class HomeView extends VBox {
         HBox searchRow = new HBox(12, searchCol);
         searchRow.setAlignment(Pos.CENTER_LEFT);
 
-        Label songsTitle = new Label("Songs to listen now");
-        songsTitle.setFont(Font.font("Segoe UI", FontWeight.EXTRA_BOLD, 20));
+        // ---- Stretch Me (Phase 4): Familiar ↔ Surprise over real play counts ----
+        Label stretchTitle = new Label("Stretch Me");
+        stretchTitle.setFont(Font.font("Segoe UI", FontWeight.EXTRA_BOLD, 20));
+        stretchTitle.setTextFill(Color.WHITE);
+        Label familiar = new Label("Familiar");
+        Label surprise = new Label("Surprise");
+        for (Label l : new Label[]{familiar, surprise}) {
+            l.setFont(Font.font("Segoe UI", FontWeight.BOLD, 12));
+            l.setTextFill(Color.web("#94a3b8"));
+        }
+        stretchSlider = new Slider(0, 1, 0.35);
+        stretchSlider.setPrefWidth(320);
+        stretchSlider.setStyle("-fx-accent: #22d3ee;");
+        stretchSlider.valueProperty().addListener((obs, o, n) -> refreshStretch());
+        HBox sliderRow = new HBox(10, familiar, stretchSlider, surprise);
+        sliderRow.setAlignment(Pos.CENTER_LEFT);
+        Label stretchHint = new Label("Slide towards Surprise to hear the moods and genres you barely play — "
+                + "every pick carries its honest reason from your own history.");
+        stretchHint.setFont(Font.font("Segoe UI", 12));
+        stretchHint.setTextFill(Color.web("#94a3b8"));
+        stretchHint.setWrapText(true);
+        stretchHint.setMaxWidth(760);
+        stretchCards = new FlowPane(12, 12);
+        stretchCards.setPrefWrapLength(760);
+        stretchCards.setMaxWidth(800);
+        stretchCards.setAlignment(Pos.CENTER_LEFT);
+        refreshStretch();
+
+        Label songsTitle = new Label("Songs to listen now");        songsTitle.setFont(Font.font("Segoe UI", FontWeight.EXTRA_BOLD, 20));
         songsTitle.setTextFill(Color.WHITE);
 
         cards.setPrefWrapLength(760);
@@ -141,7 +219,8 @@ public class HomeView extends VBox {
         cards.setAlignment(Pos.CENTER);
         rebuildCards("");
 
-        getChildren().addAll(welcome, sub, heroButtons, searchRow, songsTitle, cards);
+        getChildren().addAll(welcome, sub, heroButtons, searchRow,
+                stretchTitle, sliderRow, stretchHint, stretchCards, songsTitle, cards);
         setSpacing(14);
         setPadding(new Insets(26, 30, 22, 30));
         setMaxWidth(840);

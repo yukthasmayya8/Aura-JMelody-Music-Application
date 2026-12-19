@@ -133,6 +133,39 @@ public class PlayerView extends StackPane {
     private final ComboBox<String> eqBox = new ComboBox<>();
     private final ComboBox<String> sleepBox = new ComboBox<>();
     private final Label sleepLabel = new Label("");
+
+    // Phase 4: Focus Session (study/break timer with a gentle volume fade).
+    private final ComboBox<String> focusStudyBox = new ComboBox<>();
+    private final ComboBox<String> focusBreakBox = new ComboBox<>();
+    private final Button focusButton = new Button("Start Focus");
+    private final Label focusLabel = new Label("");
+    private aura.service.FocusSession focusSession;
+    private double focusBaseVolume = -1;
+    private boolean focusApplyingVolume;
+    private long focusLastTickNanos;
+    private final javafx.animation.AnimationTimer focusTimer = new javafx.animation.AnimationTimer() {
+        @Override public void handle(long now) {
+            if (focusSession == null || !focusSession.isRunning()) { stopFocus(); return; }
+            long deltaMs = (now - focusLastTickNanos) / 1_000_000L;
+            focusLastTickNanos = now;
+            if (deltaMs <= 0) return;
+            focusSession.tick(deltaMs);
+            focusApplyingVolume = true;
+            try {
+                service.setVolume(Math.max(0, Math.min(1, focusBaseVolume * focusSession.volumeScale())));
+            } finally {
+                focusApplyingVolume = false;
+            }
+            boolean onBreak = focusSession.phase() == aura.service.FocusSession.Phase.BREAK;
+            focusLabel.setText((onBreak ? "☕ Break " : "Study ") + aura.service.FocusSession.format(focusSession.remainingMs())
+                    + (focusSession.completedCycles() > 0 ? " · cycle " + focusSession.completedCycles() : ""));
+        }
+    };
+
+    // Phase 4: Song Fingerprint — renders a poster from the recorded spectrum.
+    private final Button fingerprintButton = new Button("✦ Fingerprint Poster");
+    private final Label posterStatus = new Label("");
+    private java.util.function.Function<Song, String> posterAction;
     private final Button notesButton = new Button("♪ Notes");
     private final TextArea notesArea = new TextArea();
     private final Label notesStatus = new Label("");
@@ -308,6 +341,9 @@ public class PlayerView extends StackPane {
         rateBox.setStyle(comboStyle);
         eqBox.setStyle(comboStyle);
         sleepBox.setStyle(comboStyle);
+        lightCombo(rateBox);
+        lightCombo(eqBox);
+        lightCombo(sleepBox);
         rateBox.setPrefWidth(84);
         eqBox.setPrefWidth(132);
         sleepBox.setPrefWidth(96);
@@ -317,6 +353,33 @@ public class PlayerView extends StackPane {
                 smallCaption("Speed"), rateBox, smallCaption("EQ"), eqBox,
                 smallCaption("Sleep"), sleepBox, sleepLabel);
         modesRow.setAlignment(Pos.CENTER);
+
+        // ---- Focus Session (Phase 4): study/break timer over the shared player ----
+        focusStudyBox.getItems().addAll("15 min", "20 min", "25 min", "30 min", "45 min", "50 min");
+        focusStudyBox.setValue("25 min");
+        focusBreakBox.getItems().addAll("3 min", "5 min", "10 min", "15 min");
+        focusBreakBox.setValue("5 min");
+        focusStudyBox.setStyle(comboStyle);
+        focusBreakBox.setStyle(comboStyle);
+        lightCombo(focusStudyBox);
+        lightCombo(focusBreakBox);
+        focusStudyBox.setPrefWidth(88);
+        focusBreakBox.setPrefWidth(84);
+        styleSecondaryButton(focusButton);
+        focusButton.setOnAction(e -> toggleFocus());
+        focusLabel.setFont(Font.font("Segoe UI", FontWeight.BOLD, 13));
+        focusLabel.setTextFill(Color.web("#a5b4fc"));
+        HBox focusRow = new HBox(10, smallCaption("Focus"), focusStudyBox,
+                smallCaption("Break"), focusBreakBox, focusButton, focusLabel);
+        focusRow.setAlignment(Pos.CENTER);
+
+        // ---- Song Fingerprint (Phase 4): poster from the recorded spectrum ----
+        styleSecondaryButton(fingerprintButton);
+        fingerprintButton.setOnAction(e -> makeFingerprint());
+        posterStatus.setFont(Font.font("Segoe UI", 12));
+        posterStatus.setTextFill(Color.web("#94a3b8"));
+        HBox fingerprintRow = new HBox(10, fingerprintButton, posterStatus);
+        fingerprintRow.setAlignment(Pos.CENTER);
 
         messageLabel.setFont(Font.font("Segoe UI", FontWeight.SEMI_BOLD, 13));
         messageLabel.setTextFill(Color.web("#fca5a5"));
@@ -345,7 +408,7 @@ public class PlayerView extends StackPane {
 
         VBox card = new VBox(9, artworkStack, titleLabel, artistLabel, albumLabel,
                 statusRow, themeCaption, journeyLabel, visualizerBox, progressRow, controlsRow,
-                volumeRow, modesRow, messageLabel, hint);
+                volumeRow, modesRow, focusRow, fingerprintRow, messageLabel, hint);
         playerCard = card;
         card.setAlignment(Pos.CENTER);
         card.setMaxWidth(660);
@@ -415,6 +478,23 @@ public class PlayerView extends StackPane {
     // --------------------------------------------------------------- bindings
 
     private void wireBindings() {
+        // Song Fingerprint: the poster button unlocks once real spectrum exists.
+        Runnable syncFingerprint = () -> fingerprintButton.setDisable(
+                service.getCurrentSong() == null || !service.getSpectrumRecorder().isRenderable());
+        service.spectrumProperty().addListener((obs, o, n) -> syncFingerprint.run());
+        service.currentSongProperty().addListener((obs, o, n) -> syncFingerprint.run());
+        syncFingerprint.run();
+
+        // Focus Session owns the volume while it runs; a manual change re-bases it
+        // so the user's new level becomes the session's reference volume.
+        service.volumeProperty().addListener((obs, o, n) -> {
+            if (focusApplyingVolume || focusSession == null || !focusSession.isRunning() || focusBaseVolume < 0) {
+                return;
+            }
+            double scale = focusSession.volumeScale();
+            focusBaseVolume = scale > 0.001 ? n.doubleValue() / scale : n.doubleValue();
+        });
+
         // Displayed track: service wins when it has a current song; queue selection previews otherwise.
         service.currentSongProperty().addListener((obs, o, n) -> {
             if (n != null) {
@@ -766,9 +846,131 @@ public class PlayerView extends StackPane {
         }
     }
 
+    // ---------------------------------------------------------- Focus Session
+
+    /** Start (or stop) the Focus Session — study block, break block, repeat. */
+    private void toggleFocus() {
+        if (focusSession != null && focusSession.isRunning()) {
+            stopFocus();
+            return;
+        }
+        focusSession = new aura.service.FocusSession(
+                parseMinutes(focusStudyBox.getValue(), 25), parseMinutes(focusBreakBox.getValue(), 5));
+        focusSession.start();
+        focusBaseVolume = service.getVolume();
+        focusLastTickNanos = System.nanoTime();
+        startMoodMatchedMusic();
+        focusButton.setText("Stop Focus");
+        focusLabel.setText("Study " + aura.service.FocusSession.format(focusSession.remainingMs()));
+        focusTimer.start();
+    }
+
+    /** End the session: timer stops, the user's original volume is restored. */
+    private void stopFocus() {
+        focusTimer.stop();
+        if (focusSession != null) {
+            focusSession.stop();
+            focusSession = null;
+        }
+        if (focusBaseVolume >= 0) {
+            focusApplyingVolume = true;
+            try {
+                service.setVolume(focusBaseVolume);
+            } finally {
+                focusApplyingVolume = false;
+            }
+            focusBaseVolume = -1;
+        }
+        focusButton.setText("Start Focus");
+        focusLabel.setText("");
+    }
+
+    /**
+     * Mood-matched music for a focus block: resume a paused track, keep an
+     * already-playing one untouched, otherwise start the queue from the songs
+     * that match the active theme's mood (falling back to the whole queue when
+     * nothing matches).
+     */
+    private void startMoodMatchedMusic() {
+        PlaybackState s = service.getState();
+        if (s == PlaybackState.PAUSED) {
+            service.resume();
+            return;
+        }
+        if (s == PlaybackState.PLAYING || s == PlaybackState.PREPARING || queue.isEmpty()) return;
+        Theme theme = themeController.getCurrentTheme();
+        String mood = theme == null ? null : theme.getDisplayName();
+        List<Song> match = new ArrayList<>();
+        if (mood != null) {
+            for (Song song : queue) {
+                if (song.getMoods() == null) continue;
+                for (String m : song.getMoods()) {
+                    if (m != null && m.equalsIgnoreCase(mood)) {
+                        match.add(song);
+                        break;
+                    }
+                }
+            }
+        }
+        if (match.isEmpty()) match = queue;
+        service.playQueue(match, 0);
+    }
+
+    private static int parseMinutes(String text, int fallback) {
+        if (text == null) return fallback;
+        String digits = text.replaceAll("[^0-9]", "");
+        try {
+            return digits.isEmpty() ? fallback : Integer.parseInt(digits);
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
+    }
+
+    // ------------------------------------------------------- Song Fingerprint
+
+    /** Render the poster for the current track through the app-provided action. */
+    private void makeFingerprint() {
+        Song song = service.getCurrentSong();
+        if (song == null) {
+            posterStatus.setText("Choose a track first.");
+            return;
+        }
+        if (!service.getSpectrumRecorder().isRenderable()) {
+            posterStatus.setText("Play the track a little longer — not enough spectrum recorded yet.");
+            return;
+        }
+        if (posterAction == null) {
+            posterStatus.setText("Poster rendering is unavailable right now.");
+            return;
+        }
+        posterStatus.setText("Rendering poster…");
+        new Thread(() -> {
+            String message = runPosterAction(song);
+            javafx.application.Platform.runLater(() -> posterStatus.setText(message));
+        }, "aura-fingerprint").start();
+    }
+
+    /** Applies the poster action on a worker thread; never throws to the caller. */
+    private String runPosterAction(Song song) {
+        try {
+            return posterAction.apply(song);
+        } catch (RuntimeException ex) {
+            return "Could not save the poster: " + ex.getMessage();
+        }
+    }
+
+    /** App-provided renderer (active theme palette + gallery); returns a status line. */
+    public void setPosterAction(java.util.function.Function<Song, String> action) {
+        this.posterAction = action;
+    }
+
+    /** Report an automatic end-of-track poster result in the player UI. */
+    public void showPosterStatus(String message) {
+        posterStatus.setText(message == null ? "" : message);
+    }
+
     /** Refresh Shuffle/Repeat button labels from the shared service state. */
-    private void updateModeButtons() {
-        boolean on = service.isShuffle();
+    private void updateModeButtons() {        boolean on = service.isShuffle();
         shuffleButton.setText(on ? "Shuffle: On" : "Shuffle: Off");
         shuffleButton.setStyle(on
                 ? "-fx-background-color: rgba(34,211,238,0.30); -fx-text-fill: #22d3ee; -fx-background-radius: 20;"
@@ -991,6 +1193,21 @@ public class PlayerView extends StackPane {
                 + "-fx-border-color: rgba(255,255,255,0.18); -fx-border-radius: 20; -fx-border-width: 1;");
     }
 
+    /**
+     * Light text for a dark combo's button cell. {@code -fx-text-fill} on the
+     * combo style does not reach the cell's own textFill, so without this the
+     * selected value ("25 min") renders dark-on-dark and looks empty.
+     */
+    private static void lightCombo(ComboBox<String> box) {
+        box.setButtonCell(new ListCell<>() {
+            @Override protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty || item == null ? null : item);
+                setTextFill(Color.web("#e2e8f0"));
+            }
+        });
+    }
+
     /** Small inline caption for the speed/EQ/sleep rows. */
     private static Label smallCaption(String text) {
         Label l = new Label(text);
@@ -1014,6 +1231,7 @@ public class PlayerView extends StackPane {
 
     /** Remove service/theme listeners. Call when this view leaves the scene graph for good. */
     public void dispose() {
+        stopFocus(); // the study/break timer never outlives the window
         themeController.detach();
     }
 

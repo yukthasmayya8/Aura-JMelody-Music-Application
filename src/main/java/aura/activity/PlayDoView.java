@@ -97,6 +97,7 @@ public class PlayDoView extends VBox {
     private double shapeStartX, shapeStartY;
     private GalleryStore galleryStore;
     private Runnable onArtworkSaved;
+    private aura.store.DailyChallenge challenge;
     private final Label sketchStatus = new Label("");
     private final List<Button> colorSwatches = new ArrayList<>();
     private final List<Button> moodSwatches = new ArrayList<>();
@@ -587,6 +588,9 @@ public class PlayDoView extends VBox {
 
     public void setOnArtworkSaved(Runnable onArtworkSaved) { this.onArtworkSaved = onArtworkSaved; }
 
+    /** Daily Challenge (Phase 4): real sketch saves and scores count as progress. */
+    public void setChallenge(aura.store.DailyChallenge challenge) { this.challenge = challenge; }
+
     /** PNG export (grid excluded) written off the FX thread into data/gallery/. */
     private void saveSketchPng() {
         if (sketchHistory.isEmpty()) {
@@ -609,6 +613,9 @@ public class PlayDoView extends VBox {
         Thread t = new Thread(() -> {
             try {
                 Path file = galleryStore.save(export, title);
+                if (challenge != null) {
+                    challenge.recordEvent("sketch", 1, java.time.LocalDate.now());
+                }
                 javafx.application.Platform.runLater(() -> {
                     sketchStatus.setText("✓ Saved to " + file.getFileName() + " — see My Artwork.");
                     if (onArtworkSaved != null) onArtworkSaved.run();
@@ -895,6 +902,11 @@ public class PlayDoView extends VBox {
             StrokeScorer.Score edge = StrokeScorer.edgeScore(guideMask,
                     documentPixels(strokes, w, h), w, h, tolerance);
             double overall = (path.score() + edge.score()) / 2.0;
+            if (challenge != null) {
+                // Real Draw Along score counts towards "Score 70% or better" (best of the day).
+                challenge.recordEvent("drawalong", (int) Math.round(overall * 100),
+                        java.time.LocalDate.now());
+            }
             String text = String.format("Path match %d%% · Edge match %d%% — %s",
                     path.percent(), edge.percent(), StrokeScorer.Score.grade(overall));
             javafx.application.Platform.runLater(() -> alongScoreLabel.setText(text));

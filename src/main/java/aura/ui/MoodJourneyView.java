@@ -72,6 +72,8 @@ public class MoodJourneyView extends VBox {
     private final ListView<JourneyItem> listView = new ListView<>();
     private final Button generateButton = new Button("Generate Journey");
     private final Button playButton = new Button("Play Journey");
+    private final HBox stepRow = new HBox(6);
+    private final Label stepCaption = new Label("");
     private List<JourneyItem> journey = List.of();
 
     public MoodJourneyView(List<Song> catalogue, PlaybackService service, PlayerView playerView, Runnable showPlayer) {
@@ -129,8 +131,7 @@ public class MoodJourneyView extends VBox {
             }
         });
 
-        Label title = new Label("Mood Journey");
-        title.setFont(Font.font("Segoe UI", FontWeight.EXTRA_BOLD, 26));
+        Label title = new Label("Mood Journey");        title.setFont(Font.font("Segoe UI", FontWeight.EXTRA_BOLD, 26));
         title.setTextFill(Color.WHITE);
         Label subtitle = new Label("Pick a start and target mood — AURA builds a short queue that moves between them.");
         subtitle.setFont(Font.font("Segoe UI", 13));
@@ -147,7 +148,18 @@ public class MoodJourneyView extends VBox {
         HBox buttonRow = new HBox(10, generateButton, playButton);
         buttonRow.setAlignment(Pos.CENTER_LEFT);
 
-        getChildren().addAll(title, subtitle, pickRow, buttonRow, listView);
+        // Step indicator (Phase 4): one chip per step, the live one lit up.
+        stepCaption.setFont(Font.font("Segoe UI", 12.5));
+        stepCaption.setTextFill(Color.web("#94a3b8"));
+        stepCaption.setAlignment(Pos.CENTER_LEFT);
+        stepRow.setAlignment(Pos.CENTER_LEFT);
+        stepRow.setVisible(false);
+        stepRow.setManaged(false);
+        stepCaption.setVisible(false);
+        stepCaption.setManaged(false);
+        service.currentSongProperty().addListener((obs, o, n) -> updateSteps());
+
+        getChildren().addAll(title, subtitle, pickRow, buttonRow, stepRow, stepCaption, listView);
         setSpacing(14);
         setPadding(new Insets(26, 30, 20, 30));
         setMaxWidth(800);
@@ -159,6 +171,63 @@ public class MoodJourneyView extends VBox {
         listView.getItems().setAll(journey);
         playButton.setDisable(journey.isEmpty());
         if (!journey.isEmpty()) listView.getSelectionModel().select(0);
+        updateSteps();
+    }
+
+    /**
+     * Runs Generate from outside the window (the {@code --journey-demo} launch
+     * flag) so screenshots and the demo script can show the step indicator
+     * without synthetic data — the journey is built exactly like a click.
+     */
+    public void generateJourney() {
+        generate();
+    }
+
+    /** Rebuild the step chips and caption from the song that is actually playing. */
+    private void updateSteps() {
+        boolean hasJourney = !journey.isEmpty();
+        stepRow.setVisible(hasJourney);
+        stepRow.setManaged(hasJourney);
+        stepCaption.setVisible(hasJourney);
+        stepCaption.setManaged(hasJourney);
+        if (!hasJourney) return;
+
+        Song current = service.getCurrentSong();
+        int idx = -1;
+        if (current != null && current.getId() != null) {
+            for (int i = 0; i < journey.size(); i++) {
+                if (current.getId().equals(journey.get(i).song().getId())) { idx = i; break; }
+            }
+        }
+
+        stepRow.getChildren().clear();
+        for (int i = 0; i < journey.size(); i++) {
+            if (i > 0) {
+                Label sep = new Label("—");
+                sep.setFont(Font.font("Segoe UI", 12));
+                sep.setTextFill(Color.web("#475569"));
+                stepRow.getChildren().add(sep);
+            }
+            boolean active = i == idx;
+            boolean passed = idx >= 0 && i < idx;
+            Label chip = new Label(String.valueOf(i + 1));
+            chip.setFont(Font.font("Segoe UI", FontWeight.BOLD, 12));
+            chip.setAlignment(Pos.CENTER);
+            chip.setPrefWidth(28);
+            chip.setPrefHeight(26);
+            chip.setStyle("-fx-background-radius: 14;"
+                    + "-fx-background-color: " + (active ? "#22d3ee" : passed ? "rgba(34,211,238,0.35)" : "rgba(255,255,255,0.10)") + ";"
+                    + "-fx-text-fill: " + (active ? "#0b1026" : "#e2e8f0") + ";");
+            stepRow.getChildren().add(chip);
+        }
+
+        String range = startBox.getValue() + " → " + targetBox.getValue();
+        stepCaption.setText(idx >= 0
+                ? "Step " + (idx + 1) + " of " + journey.size() + " · " + range
+                : service.getCurrentSong() == null
+                        ? "Journey ready — press Play to start at step 1 of " + journey.size() + " · " + range
+                        : "Listening outside the journey · " + range);
+        if (idx >= 0) listView.getSelectionModel().select(idx);
     }
 
     private void playFrom(int index) {

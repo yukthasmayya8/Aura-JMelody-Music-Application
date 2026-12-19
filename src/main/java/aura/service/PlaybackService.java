@@ -102,6 +102,10 @@ public class PlaybackService {
     private final javafx.beans.property.LongProperty sleepRemaining =
             new javafx.beans.property.SimpleLongProperty(0);
 
+    // Phase 4: spectrum snapshots for Song Fingerprint + end-of-track hook.
+    private final SpectrumRecorder spectrumRecorder = new SpectrumRecorder();
+    private java.util.function.Consumer<Song> trackFinishedListener;
+
     private void publishQueueState() {
         queueIndexProp.set(queue.currentIndex());
         queueSizeProp.set(queue.size());
@@ -359,6 +363,7 @@ public class PlaybackService {
         errorMessage.set(null);
         historyRecorded = false;
         state.set(PlaybackState.PREPARING);
+        spectrumRecorder.startSong(song.getId()); // Song Fingerprint starts a fresh capture per track
 
         Task<File> task = cacheService.resolveTask(song);
         task.setOnSucceeded(ev -> {
@@ -454,6 +459,15 @@ public class PlaybackService {
     public DoubleProperty volumeProperty() { return volume; }
     /** Latest audio spectrum magnitudes (Live Aura visualizer), or null when idle. */
     public ObjectProperty<float[]> spectrumProperty() { return spectrum; }
+    /** Spectrum snapshots captured for Song Fingerprint (Phase 4). */
+    public SpectrumRecorder getSpectrumRecorder() { return spectrumRecorder; }
+    /**
+     * Notified on the FX thread when a track reaches its end (before the queue
+     * advances). Used by Song Fingerprint; must not throw or block.
+     */
+    public void setTrackFinishedListener(java.util.function.Consumer<Song> listener) {
+        this.trackFinishedListener = listener;
+    }
     /** Current queue position (-1 when not playing a queue); for the journey indicator. */
     public javafx.beans.property.IntegerProperty queueIndexProperty() { return queueIndexProp; }
     public javafx.beans.property.IntegerProperty queueSizeProperty() { return queueSizeProp; }
@@ -483,6 +497,7 @@ public class PlaybackService {
         mp.setAudioSpectrumListener((timestamp, numBands, magnitudes, phases) -> {
             if (token != playToken || mediaPlayer != mp) return;
             float[] copy = magnitudes == null ? null : magnitudes.clone();
+            spectrumRecorder.accept(copy); // Song Fingerprint (thread-safe, cheap)
             Platform.runLater(() -> { if (token == playToken) spectrum.set(copy); });
         });
 
@@ -524,6 +539,13 @@ public class PlaybackService {
         });
         mp.setOnEndOfMedia(() -> {
             if (token != playToken || mediaPlayer != mp) return;
+            if (trackFinishedListener != null) {
+                try {
+                    trackFinishedListener.accept(song); // Song Fingerprint renders here
+                } catch (RuntimeException ignored) {
+                    // A listener must never break queue advancement.
+                }
+            }
             Song nextInQueue = queue.advanceOnTrackEnd(); // honours repeat ONE/ALL/OFF
             if (nextInQueue != null) {
                 publishQueueState();

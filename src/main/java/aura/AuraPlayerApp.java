@@ -70,6 +70,12 @@ public class AuraPlayerApp extends Application {
 
     private PlaybackService playbackService;
     private PlayDoView playDoView;
+    private PlayerView playerView;
+    private ThemeService.ThemeController themeController;
+    private aura.activity.GalleryStore galleryStore;
+    private aura.ui.GalleryView galleryView;
+    private aura.store.ListeningStats listeningStats;
+    private aura.store.DailyChallenge dailyChallenge;
 
     @Override
     public void start(Stage stage) throws Exception {
@@ -97,13 +103,23 @@ public class AuraPlayerApp extends Application {
         LocalLibraryStore libraryStore = new LocalLibraryStore(Path.of("data"));
         LibraryService libraryService = new LibraryService(libraryStore);
         RecentlyPlayedService historyService = new RecentlyPlayedService(libraryStore, 20);
-        playbackService = new PlaybackService(new PlaybackService.FileAudioCacheService(), historyService);
-        ThemeService.ThemeController themeController = new ThemeService.ThemeController(new ThemeService.DefaultThemeService(), playbackService);
+        listeningStats = new aura.store.ListeningStats(Path.of("data"));
+        dailyChallenge = new aura.store.DailyChallenge(Path.of("data"));
+        // Every confirmed playback start feeds My Listening (stats stay on disk only).
+        aura.service.PlaybackService.HistoryService recordingHistory = (song, position) -> {
+            historyService.recordStartedPlayback(song, position);
+            listeningStats.recordPlay(song, System.currentTimeMillis());
+            Thread save = new Thread(() -> listeningStats.save(), "aura-stats-save");
+            save.setDaemon(true);
+            save.start();
+        };
+        playbackService = new PlaybackService(new PlaybackService.FileAudioCacheService(), recordingHistory);
+        themeController = new ThemeService.ThemeController(new ThemeService.DefaultThemeService(), playbackService);
         aura.store.NotesStore notesStore = new aura.store.NotesStore(Path.of("data"));
-        aura.activity.GalleryStore galleryStore = new aura.activity.GalleryStore(Path.of("data"));
+        galleryStore = new aura.activity.GalleryStore(Path.of("data"));
 
         // 3) Player UI (reusable view)
-        PlayerView playerView = new PlayerView(playbackService, themeController);
+        playerView = new PlayerView(playbackService, themeController);
         playerView.setQueue(queue);
         playerView.setLibraryService(libraryService);
         playerView.setNotesStore(notesStore);
@@ -118,25 +134,56 @@ public class AuraPlayerApp extends Application {
         MoodJourneyView journeyView = new MoodJourneyView(queue, playbackService, playerView, () -> showPlayer[0].run());
         playDoView = new PlayDoView(playbackService, themeController);
         playDoView.setGalleryStore(galleryStore);
-        aura.ui.GalleryView galleryView = new aura.ui.GalleryView(galleryStore);
+        playDoView.setChallenge(dailyChallenge);
+        galleryView = new aura.ui.GalleryView(galleryStore);
         playDoView.setOnArtworkSaved(galleryView::refresh);
         HomeView homeView = new HomeView(queue, playbackService, playerView,
                 () -> showPlayer[0].run(), () -> showJourney[0].run(), () -> showLibrary[0].run());
         homeView.setLibraryService(libraryService);
+        homeView.setStats(listeningStats);
+        aura.ui.ListeningView listeningView = new aura.ui.ListeningView(queue, listeningStats, dailyChallenge);
         playbackService.stateProperty().addListener((obs, o, n) -> {
             if (n == PlaybackState.PLAYING) {
                 Platform.runLater(libraryView::refresh);
             }
         });
 
-        javafx.scene.layout.StackPane pages = new javafx.scene.layout.StackPane(homeView, playerView, journeyView, playDoView, libraryView, galleryView);
+        // ---- My Listening: real minutes while the music is actually PLAYING ----
+        final long[] playingSince = {0L};
+        playbackService.stateProperty().addListener((obs, o, n) -> {
+            long now = System.currentTimeMillis();
+            if (o == PlaybackState.PLAYING && playingSince[0] > 0) {
+                listeningStats.addListening(now - playingSince[0]);
+            }
+            playingSince[0] = n == PlaybackState.PLAYING ? now : 0L;
+        });
+
+        // ---- Song Fingerprint: manual button + automatic poster at track end ----
+        playerView.setPosterAction(song -> saveFingerprint(song));
+        playbackService.setTrackFinishedListener(song -> {
+            aura.service.SpectrumRecorder rec = playbackService.getSpectrumRecorder();
+            if (!rec.isRenderable() || song == null) return;
+            if (song.getId() != null && rec.getSongId() != null && !song.getId().equals(rec.getSongId())) {
+                return; // a newer track already started recording
+            }
+            Thread render = new Thread(() -> {
+                String status = saveFingerprint(song);
+                Platform.runLater(() -> playerView.showPosterStatus(status));
+            }, "aura-fingerprint-auto");
+            render.setDaemon(true);
+            render.start();
+        });
+
+        javafx.scene.layout.StackPane pages = new javafx.scene.layout.StackPane(
+                wrapScroll(homeView), playerView, journeyView, playDoView, libraryView, galleryView, listeningView);
         Button homeBtn = new Button("Home");
         Button playerBtn = new Button("Player");
         Button journeyBtn = new Button("Mood Journey");
         Button playDoBtn = new Button("Play & Do");
         Button libraryBtn = new Button("My Library");
         Button galleryBtn = new Button("My Artwork");
-        Button[] navButtons = { homeBtn, playerBtn, journeyBtn, playDoBtn, libraryBtn, galleryBtn };
+        Button listeningBtn = new Button("My Listening");
+        Button[] navButtons = { homeBtn, playerBtn, journeyBtn, playDoBtn, libraryBtn, galleryBtn, listeningBtn };
         java.util.function.IntConsumer showPage = idx -> {
             for (int i = 0; i < pages.getChildren().size(); i++) {
                 pages.getChildren().get(i).setVisible(i == idx);
@@ -147,8 +194,10 @@ public class AuraPlayerApp extends Application {
                         + "-fx-background-color: " + (active ? "#22d3ee" : "rgba(255,255,255,0.10)") + ";"
                         + "-fx-text-fill: " + (active ? "#0b1026" : "#e2e8f0") + "; -fx-cursor: hand;");
             }
+            if (idx == 0) homeView.refreshStretch();
             if (idx == 4) libraryView.refresh();
             if (idx == 5) galleryView.refresh();
+            if (idx == 6) listeningView.refresh();
             // Leaving Play & Do must stop its AnimationTimers (breathing, pace dot).
             if (idx != 3) playDoView.stopActivities();
         };
@@ -163,6 +212,7 @@ public class AuraPlayerApp extends Application {
         playDoBtn.setOnAction(e -> showPage.accept(3));
         libraryBtn.setOnAction(e -> showPage.accept(4));
         galleryBtn.setOnAction(e -> showPage.accept(5));
+        listeningBtn.setOnAction(e -> showPage.accept(6));
         // Optional demo launch: --page=home|player|journey|playdo|library (default home,
         // or player when --play-first is used). Harmless in normal use.
         int startPage = 0;
@@ -174,6 +224,7 @@ public class AuraPlayerApp extends Application {
                     case "playdo", "play-do", "do" -> 3;
                     case "library" -> 4;
                     case "gallery", "artwork" -> 5;
+                    case "listening", "stats" -> 6;
                     default -> 0;
                 };
             }
@@ -191,6 +242,14 @@ public class AuraPlayerApp extends Application {
                 playDoView.openDrawAlong();
             }
         }
+        // Optional demo launch: --journey-demo generates a real journey on the
+        // Mood Journey page so the step indicator is visible in screenshots.
+        for (String p : params) {
+            if (p.equals("--journey-demo")) {
+                showPage.accept(2);
+                journeyView.generateJourney();
+            }
+        }
 
         Label logo = new Label("AURA");
         logo.setFont(Font.font("Segoe UI", javafx.scene.text.FontWeight.EXTRA_BOLD, 26));
@@ -198,7 +257,7 @@ public class AuraPlayerApp extends Application {
         Label logoSub = new Label("Your Personal Soundspace");
         logoSub.setFont(Font.font("Segoe UI", 11));
         logoSub.setTextFill(Color.web("#94a3b8"));
-        VBox sidebar = new VBox(10, logo, logoSub, homeBtn, playerBtn, journeyBtn, playDoBtn, libraryBtn, galleryBtn);
+        VBox sidebar = new VBox(10, logo, logoSub, homeBtn, playerBtn, journeyBtn, playDoBtn, libraryBtn, galleryBtn, listeningBtn);
         sidebar.setPrefWidth(190);
         sidebar.setPadding(new Insets(20, 16, 16, 16));
         sidebar.setStyle("-fx-background-color: rgba(255,255,255,0.04);"
@@ -322,6 +381,14 @@ public class AuraPlayerApp extends Application {
         });
 
         stage.show();
+        fitWindowToScreen(stage);
+        // Startup geometry log (helps diagnose display/DPI issues).
+        System.out.println("AURA window " + (int) stage.getWidth() + "x" + (int) stage.getHeight()
+                + " at " + (int) stage.getX() + "," + (int) stage.getY()
+                + " | scene " + (int) scene.getWidth() + "x" + (int) scene.getHeight()
+                + " | screen " + (int) javafx.stage.Screen.getPrimary().getBounds().getWidth()
+                + "x" + (int) javafx.stage.Screen.getPrimary().getBounds().getHeight()
+                + " scale " + javafx.stage.Screen.getPrimary().getOutputScaleX());
 
         if (playFirst && playerView.getDisplaySong() != null) {
             Song first = playerView.getDisplaySong();
@@ -337,6 +404,80 @@ public class AuraPlayerApp extends Application {
         }
     }
 
+    /**
+     * Song Fingerprint (Phase 4): render a poster from the spectrum that was
+     * actually recorded for this track and store it in My Artwork. Always runs
+     * off the FX thread (called by PlayerView's button worker and by the
+     * automatic end-of-track renderer).
+     */
+    private String saveFingerprint(Song song) {
+        aura.service.SpectrumRecorder rec = playbackService.getSpectrumRecorder();
+        if (!rec.isRenderable()) return "Not enough spectrum recorded for a poster yet.";
+        ThemeService.Theme theme = themeController.getCurrentTheme();
+        String mood = song.getMoods() != null && !song.getMoods().isEmpty()
+                ? song.getMoods().get(0)
+                : (theme == null ? "AURA" : theme.getDisplayName());
+        try {
+            Path file = aura.activity.FingerprintPoster.save(
+                    song, mood, java.time.LocalDate.now(), rec.columns(), palette(theme), galleryStore);
+            Platform.runLater(galleryView::refresh);
+            return "✓ Saved " + file.getFileName() + " — see My Artwork.";
+        } catch (IOException e) {
+            return "Could not save the poster: " + e.getMessage();
+        }
+    }
+
+    /** {top, mid, bottom, accent} ARGB ints from the active theme. */
+    private static int[] palette(ThemeService.Theme theme) {
+        if (theme == null) return new int[]{0xFF0B1026, 0xFF111A3D, 0xFF0B1026, 0xFF22D3EE};
+        return new int[]{argb(theme.getTopColor()), argb(theme.getMidColor()),
+                argb(theme.getBottomColor()), argb(theme.getAccentColor())};
+    }
+
+    private static int argb(Color c) {
+        if (c == null) return 0xFF22D3EE;
+        return 0xFF000000
+                | ((int) Math.round(c.getRed() * 255) << 16)
+                | ((int) Math.round(c.getGreen() * 255) << 8)
+                | (int) Math.round(c.getBlue() * 255);
+    }
+
+    /** Transparent scroll shell for pages that outgrow the window (Home + Stretch Me). */
+    private static javafx.scene.control.ScrollPane wrapScroll(javafx.scene.Node content) {
+        javafx.scene.control.ScrollPane scroller = new javafx.scene.control.ScrollPane(content);
+        scroller.setFitToWidth(true);
+        scroller.setHbarPolicy(javafx.scene.control.ScrollPane.ScrollBarPolicy.NEVER);
+        scroller.setVbarPolicy(javafx.scene.control.ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        scroller.setStyle("-fx-background-color: transparent; -fx-background: transparent; -fx-border-width: 0;");
+        return scroller;
+    }
+
+    /**
+     * Keep the whole window on the current display. On high-DPI screens the
+     * OS surface is {@code outputScale ×} the JavaFX unit size, so a window
+     * that fits in units can still spill off the physical screen (this
+     * machine: 1.25 scale made 980×730 need 1242×960 physical pixels on a
+     * 1536×864 display, cutting off the mini-player and part of the card).
+     * Shrinks and re-centres only when it actually overflows; a normal
+     * 100% display is untouched.
+     */
+    private static void fitWindowToScreen(javafx.stage.Stage stage) {
+        javafx.stage.Screen screen = javafx.stage.Screen.getPrimary();
+        javafx.geometry.Rectangle2D vis = screen.getVisualBounds();
+        // Screen bounds and Stage coordinates share one coordinate system — no
+        // scale conversion (only physical-pixel math needs outputScale).
+        double maxW = vis.getWidth();
+        double maxH = vis.getHeight();
+        double w = Math.max(stage.getMinWidth(), Math.min(stage.getWidth(), maxW));
+        double h = Math.max(stage.getMinHeight(), Math.min(stage.getHeight(), maxH));
+        boolean overflow = w < stage.getWidth() - 1 || h < stage.getHeight() - 1;
+        if (!overflow) return;
+        stage.setWidth(w);
+        stage.setHeight(h);
+        stage.setX(vis.getMinX() + Math.max(0, (maxW - w) / 2));
+        stage.setY(vis.getMinY() + Math.max(0, (maxH - h) / 2));
+    }
+
     /** m:ss for the mini-player time readout. */
     private static String mss(double seconds) {
         long s = Math.max(0, (long) seconds);
@@ -346,7 +487,9 @@ public class AuraPlayerApp extends Application {
     @Override
     public void stop() {
         if (playDoView != null) playDoView.stopActivities(); // no AnimationTimer outlives the window
-        if (playbackService != null) playbackService.dispose();
+        if (playbackService != null) playbackService.dispose(); // final state change flushes listening time
+        if (playerView != null) playerView.dispose();
+        if (listeningStats != null) listeningStats.save(); // My Listening persists on exit
     }
 
     public static void main(String[] args) {
