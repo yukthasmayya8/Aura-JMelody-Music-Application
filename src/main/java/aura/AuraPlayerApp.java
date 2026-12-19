@@ -76,6 +76,8 @@ public class AuraPlayerApp extends Application {
     private aura.ui.GalleryView galleryView;
     private aura.store.ListeningStats listeningStats;
     private aura.store.DailyChallenge dailyChallenge;
+    private aura.store.MoodGarden moodGarden;
+    private javafx.animation.AnimationTimer gardenTicker;
 
     @Override
     public void start(Stage stage) throws Exception {
@@ -105,6 +107,7 @@ public class AuraPlayerApp extends Application {
         RecentlyPlayedService historyService = new RecentlyPlayedService(libraryStore, 20);
         listeningStats = new aura.store.ListeningStats(Path.of("data"));
         dailyChallenge = new aura.store.DailyChallenge(Path.of("data"));
+        moodGarden = new aura.store.MoodGarden(Path.of("data"));
         // Every confirmed playback start feeds My Listening (stats stay on disk only).
         aura.service.PlaybackService.HistoryService recordingHistory = (song, position) -> {
             historyService.recordStartedPlayback(song, position);
@@ -112,6 +115,11 @@ public class AuraPlayerApp extends Application {
             Thread save = new Thread(() -> listeningStats.save(), "aura-stats-save");
             save.setDaemon(true);
             save.start();
+            // Mood Garden (Phase 5): every real play plants a seed, once.
+            Thread seed = new Thread(() -> moodGarden.plant(song.getId(), song.getThemeKey(),
+                    song.getTitle(), java.time.LocalDate.now()), "aura-garden-seed");
+            seed.setDaemon(true);
+            seed.start();
         };
         playbackService = new PlaybackService(new PlaybackService.FileAudioCacheService(), recordingHistory);
         themeController = new ThemeService.ThemeController(new ThemeService.DefaultThemeService(), playbackService);
@@ -135,6 +143,43 @@ public class AuraPlayerApp extends Application {
         playDoView = new PlayDoView(playbackService, themeController);
         playDoView.setGalleryStore(galleryStore);
         playDoView.setChallenge(dailyChallenge);
+        playDoView.setGarden(moodGarden);
+
+        // ---- Mood Garden (Phase 5): plants grow with REAL listening time ----
+        // One ticker owns growth (not the garden page), so plants grow no
+        // matter which screen is open; growth only accrues while PLAYING.
+        // An AnimationTimer is deliberate: an INDEFINITE PauseTransition's
+        // onFinished never fires per cycle in JavaFX (only on stop()), so a
+        // transition ticker would silently never tick.
+        final long[] gardenLastNanos = { -1L };
+        final long[] gardenAccNanos = { 0L };
+        final int[] gardenTicks = {0};
+        gardenTicker = new javafx.animation.AnimationTimer() {
+            @Override
+            public void handle(long now) {
+                if (gardenLastNanos[0] < 0) {
+                    gardenLastNanos[0] = now;
+                    return;
+                }
+                long dt = now - gardenLastNanos[0];
+                gardenLastNanos[0] = now;
+                if (playbackService.getState() != PlaybackState.PLAYING) return; // clock runs only with the music
+                if (dt > 2_000_000_000L) dt = 2_000_000_000L; // system stall: never credit phantom time
+                gardenAccNanos[0] += dt;
+                while (gardenAccNanos[0] >= 1_000_000_000L) {
+                    gardenAccNanos[0] -= 1_000_000_000L;
+                    Song s = playbackService.getCurrentSong();
+                    if (s == null || s.getId() == null) continue;
+                    if (moodGarden.addListening(s.getId(), 1.0) && ++gardenTicks[0] >= 15) {
+                        gardenTicks[0] = 0;
+                        Thread save = new Thread(() -> moodGarden.save(), "aura-garden-save");
+                        save.setDaemon(true);
+                        save.start();
+                    }
+                }
+            }
+        };
+        gardenTicker.start();
         galleryView = new aura.ui.GalleryView(galleryStore);
         playDoView.setOnArtworkSaved(galleryView::refresh);
         HomeView homeView = new HomeView(queue, playbackService, playerView,
@@ -176,6 +221,18 @@ public class AuraPlayerApp extends Application {
 
         javafx.scene.layout.StackPane pages = new javafx.scene.layout.StackPane(
                 wrapScroll(homeView), playerView, journeyView, playDoView, libraryView, galleryView, listeningView);
+        // The pages area must fit the scene exactly: without this, a page's
+        // wide content (long labels, the activity button row) inflates the
+        // StackPane's minimum size, BorderPane then honours that minimum, and
+        // the whole layout shifts right/clips off-screen.
+        pages.setMinWidth(0);
+        pages.setMinHeight(0);
+        for (javafx.scene.Node child : pages.getChildren()) {
+            if (child instanceof javafx.scene.layout.Region r) {
+                r.setMinWidth(0);
+                r.setMinHeight(0);
+            }
+        }
         Button homeBtn = new Button("Home");
         Button playerBtn = new Button("Player");
         Button journeyBtn = new Button("Mood Journey");
@@ -240,6 +297,14 @@ public class AuraPlayerApp extends Application {
             if (p.equals("--activity=along")) {
                 showPage.accept(3);
                 playDoView.openDrawAlong();
+            }
+        }
+        // Optional demo launch: --game=beat|ripple|garden opens a Phase 5 game
+        // on Play & Do (screenshots/demo script; harmless in normal use).
+        for (String p : params) {
+            if (p.startsWith("--game=")) {
+                showPage.accept(3);
+                playDoView.openGame(p.substring("--game=".length()));
             }
         }
         // Optional demo launch: --journey-demo generates a real journey on the
@@ -321,7 +386,7 @@ public class AuraPlayerApp extends Application {
         root.setBottom(new VBox(mini, footerBox));
         root.setStyle("-fx-background-color: #0b1026;");
 
-        Scene scene = new Scene(root, 980, 730);
+        Scene scene = new Scene(root, 1060, 740);
 
         // ---- Keyboard shortcuts (documented in the README) ----
         // Space = play/pause (ignored while typing or when a button has focus),
@@ -486,10 +551,12 @@ public class AuraPlayerApp extends Application {
 
     @Override
     public void stop() {
+        if (gardenTicker != null) gardenTicker.stop(); // no timer outlives the window
         if (playDoView != null) playDoView.stopActivities(); // no AnimationTimer outlives the window
         if (playbackService != null) playbackService.dispose(); // final state change flushes listening time
         if (playerView != null) playerView.dispose();
         if (listeningStats != null) listeningStats.save(); // My Listening persists on exit
+        if (moodGarden != null) moodGarden.save(); // Mood Garden persists on exit
     }
 
     public static void main(String[] args) {

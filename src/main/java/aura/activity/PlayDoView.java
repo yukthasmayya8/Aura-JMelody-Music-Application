@@ -142,6 +142,40 @@ public class PlayDoView extends VBox {
 
     private record quizState(Song answer, List<Song> options, int correct) { }
 
+    // ---- Phase 5 games: Beat Catcher, Ripple Pond, Mood Garden ----------
+    private final javafx.scene.canvas.Canvas beatCanvas = new javafx.scene.canvas.Canvas(760, 320);
+    private final javafx.scene.canvas.Canvas rippleCanvas = new javafx.scene.canvas.Canvas(760, 320);
+    private final javafx.scene.canvas.Canvas gardenCanvas = new javafx.scene.canvas.Canvas(760, 300);
+    private final aura.activity.BeatCatcherGame beatGame = new aura.activity.BeatCatcherGame();
+    private final aura.activity.RipplePondGame rippleGame = new aura.activity.RipplePondGame(760, 320);
+    private final aura.activity.PeakDetector gardenPeaks = new aura.activity.PeakDetector();
+    private javafx.animation.AnimationTimer beatTimer;
+    private javafx.animation.AnimationTimer rippleTimer;
+    private javafx.animation.AnimationTimer gardenTimer;
+    private boolean beatVisible;
+    private boolean rippleVisible;
+    private boolean gardenVisible;
+    private boolean beatUiBuilt;
+    private boolean rippleUiBuilt;
+    private boolean gardenUiBuilt;
+    /** Shared game clock — advances only while the music is actually PLAYING. */
+    private double gameNow;
+    private long gameLastNanos = -1;
+    /** When the last spectrum peak hit (garden watering window). */
+    private double lastGardenPeakSec = Double.NEGATIVE_INFINITY;
+    private final Label beatHud = new Label("");
+    private final Label rippleHud = new Label("");
+    private final Label gardenHud = new Label("");
+    private String beatFeedback = "";
+    private long beatFeedbackUntilMs;
+    private String rippleFeedback = "";
+    private long rippleFeedbackUntilMs;
+    private String lastBeatSummary = "";
+    private String lastRippleSummary = "";
+    private String lastGardenSummary = "";
+    /** Injected by the app so the same garden is planted on every real play. */
+    private aura.store.MoodGarden garden;
+
     public PlayDoView(PlaybackService service, ThemeController themeController) {
         this.service = service;
         this.themeController = themeController;
@@ -175,11 +209,18 @@ public class PlayDoView extends VBox {
         memoryBtn.setOnAction(e -> showMemory());
         Button quizBtn = actButton("? Song Quiz (Happy)");
         quizBtn.setOnAction(e -> showQuiz());
+        Button rippleBtn = actButton("◎ Ripple Pond (Calm)");
+        rippleBtn.setOnAction(e -> showRipple());
+        Button gardenBtn = actButton("❀ Mood Garden (Classical)");
+        gardenBtn.setOnAction(e -> showGarden());
+        Button beatBtn = actButton("⚡ Beat Catcher (Energetic)");
+        beatBtn.setOnAction(e -> showBeat());
         Button autoBtn = actButton("✦ Match my mood");
         autoBtn.setTextFill(Color.web("#0b1026"));
         autoBtn.setStyle("-fx-font-weight: bold; -fx-background-radius: 14; -fx-padding: 10 16 10 16; -fx-background-color: #22d3ee; -fx-cursor: hand;");
         autoBtn.setOnAction(e -> showForMood(currentMoodKey()));
-        FlowPane row = new FlowPane(10, 10, autoBtn, sketchBtn, alongBtn, breathBtn, memoryBtn, quizBtn);
+        FlowPane row = new FlowPane(10, 10, autoBtn, sketchBtn, alongBtn, breathBtn, memoryBtn, quizBtn,
+                rippleBtn, gardenBtn, beatBtn);
         row.setPrefWrapLength(780);
         row.setMaxWidth(800);
 
@@ -194,6 +235,18 @@ public class PlayDoView extends VBox {
 
         service.stateProperty().addListener((obs, o, n) -> refreshNowPlaying());
         service.currentSongProperty().addListener((obs, o, n) -> refreshNowPlaying());
+        // Phase 5: the ONE spectrum feed — routed to whichever game is open.
+        // The games never touch playback; they only read this property.
+        service.spectrumProperty().addListener((obs, o, n) -> {
+            if (n == null) return;
+            if (beatVisible) {
+                beatGame.onSpectrum(n, gameNow);
+            } else if (rippleVisible) {
+                rippleGame.onSpectrum(n, gameNow);
+            } else if (gardenVisible && gardenPeaks.detect(n, gameNow) >= 0) {
+                lastGardenPeakSec = gameNow;
+            }
+        });
         themeController.currentThemeProperty().addListener((obs, o, n) -> {
             refreshNowPlaying();
             if (sketchVisible) updateMoodPalette(); // mood palette follows the playing song
@@ -232,18 +285,22 @@ public class PlayDoView extends VBox {
     static String suggestionFor(String moodKey) {
         if (moodKey == null) return "Sketch Studio";
         return switch (moodKey.toLowerCase(java.util.Locale.ROOT)) {
-            case "calm", "classical" -> "Breathing (slow circle with the calm colour)";
+            case "calm" -> "Breathing, or Ripple Pond (meet the music's ripples)";
+            case "classical" -> "Mood Garden (grow a plant with your listening)";
             case "focus" -> "Memory Rhythm (tap the pattern back)";
-            case "happy", "energetic", "pop" -> "Song Quiz, then Sketch Studio";
+            case "happy", "pop" -> "Song Quiz, then Sketch Studio";
+            case "energetic" -> "Beat Catcher (notes fall on the beat — tap to score)";
             default -> "Sketch Studio";
         };
     }
 
     private void showForMood(String moodKey) {
         switch (moodKey == null ? "" : moodKey.toLowerCase(java.util.Locale.ROOT)) {
-            case "calm", "classical" -> showBreathing();
+            case "calm" -> showBreathing();
+            case "classical" -> showGarden();
             case "focus" -> showMemory();
-            case "happy", "energetic", "pop" -> showQuiz();
+            case "happy", "pop" -> showQuiz();
+            case "energetic" -> showBeat();
             default -> showSketch();
         }
     }
@@ -251,6 +308,7 @@ public class PlayDoView extends VBox {
     private void showSketch() {
         stopBreathing();
         stopAlong();
+        stopGames();
         sketchVisible = true;
         activityTitle.setText("Sketch Studio — tools, palette, undo/redo, save your art");
         if (!sketchUiBuilt) {
@@ -642,6 +700,8 @@ public class PlayDoView extends VBox {
 
     private void showDrawAlong() {
         stopBreathing();
+        stopAlong();
+        stopGames();
         sketchVisible = false;
         activityTitle.setText("Draw Along — trace the guide at the tempo of your music");
         if (!alongUiBuilt) {
@@ -872,6 +932,22 @@ public class PlayDoView extends VBox {
     public void stopActivities() {
         stopBreathing();
         stopAlong();
+        stopGames();
+        if (garden != null) garden.save(); // flush real growth, never per frame
+    }
+
+    /**
+     * Open a Phase 5 game directly — used by the {@code --game=beat|ripple|garden}
+     * launch flag for screenshots and the demo script (a real user reaches the
+     * same code through the activity buttons).
+     */
+    public void openGame(String game) {
+        switch (game == null ? "" : game.toLowerCase(java.util.Locale.ROOT)) {
+            case "beat" -> showBeat();
+            case "ripple" -> showRipple();
+            case "garden" -> showGarden();
+            default -> { }
+        }
     }
 
     /**
@@ -943,6 +1019,7 @@ public class PlayDoView extends VBox {
     private void showBreathing() {
         stopBreathing();
         stopAlong();
+        stopGames();
         sketchVisible = false;
         activityTitle.setText("Breathing — follow the circle (Calm / Classical)");
         Label hint = smallLabel("Breathe in as the circle grows, out as it shrinks. 4 seconds in, 4 out — with your calm music.");
@@ -977,6 +1054,7 @@ public class PlayDoView extends VBox {
     private void showMemory() {
         stopBreathing();
         stopAlong();
+        stopGames();
         sketchVisible = false;
         activityTitle.setText("Memory Rhythm — Focus game");
         memoryPattern.clear();
@@ -1046,6 +1124,7 @@ public class PlayDoView extends VBox {
     private void showQuiz() {
         stopBreathing();
         stopAlong();
+        stopGames();
         sketchVisible = false;
         activityTitle.setText("Song Quiz — Happy / Energetic");
         Song answer = service.getCurrentSong();
@@ -1079,5 +1158,469 @@ public class PlayDoView extends VBox {
 
     private void stopBreathing() {
         if (breathTimer != null) { breathTimer.stop(); breathTimer = null; }
+    }
+
+    // ================================================ Phase 5: the three games
+
+    /** Stop every Phase 5 game timer (called before showing any other activity). */
+    private void stopGames() {
+        if (beatTimer != null) { beatTimer.stop(); beatTimer = null; }
+        if (rippleTimer != null) { rippleTimer.stop(); rippleTimer = null; }
+        if (gardenTimer != null) { gardenTimer.stop(); gardenTimer = null; }
+        gameLastNanos = -1;
+        beatVisible = false;
+        rippleVisible = false;
+        gardenVisible = false;
+    }
+
+    /** The app injects the one garden that is planted on every real play. */
+    public void setGarden(aura.store.MoodGarden garden) { this.garden = garden; }
+
+    private aura.store.MoodGarden garden() {
+        if (garden == null) garden = new aura.store.MoodGarden();
+        return garden;
+    }
+
+    /**
+     * Advance the shared game clock with real time, but only while the music
+     * is PLAYING — every game waits with the music and never touches it.
+     * Returns the seconds contributed this frame (0 while paused).
+     */
+    private double tickClock(long nowNanos) {
+        if (gameLastNanos < 0) {
+            gameLastNanos = nowNanos;
+            return 0;
+        }
+        double dt = (nowNanos - gameLastNanos) / 1_000_000_000.0;
+        gameLastNanos = nowNanos;
+        if (dt > 0 && dt < 0.5 && service.getState() == PlaybackState.PLAYING) {
+            gameNow += dt;
+            return dt;
+        }
+        return 0;
+    }
+
+    // ------------------------------------------------------- Beat Catcher
+
+    private void showBeat() {
+        stopBreathing();
+        stopAlong();
+        stopGames();
+        sketchVisible = false;
+        beatVisible = true;
+        activityTitle.setText("Beat Catcher — notes fall on the beat (Energetic)");
+        if (!beatUiBuilt) {
+            beatUiBuilt = true;
+            beatHud.setFont(Font.font("Segoe UI", FontWeight.SEMI_BOLD, 13));
+            beatHud.setTextFill(Color.web("#e2e8f0"));
+            beatHud.setWrapText(true);
+            beatCanvas.setFocusTraversable(true);
+            beatCanvas.setOnMouseClicked(e -> beatLaneTap(e.getX()));
+            beatCanvas.setOnKeyPressed(e -> {
+                switch (e.getCode()) {
+                    case A, DIGIT1 -> beatLaneTap(0.5 * laneWidth());
+                    case S, DIGIT2 -> beatLaneTap(1.5 * laneWidth());
+                    case D, DIGIT3 -> beatLaneTap(2.5 * laneWidth());
+                    case F, DIGIT4 -> beatLaneTap(3.5 * laneWidth());
+                    default -> { }
+                }
+            });
+        }
+        beatGame.reset();
+        lastBeatSummary = "";
+        beatHud.setText("Score 0 · Combo 0 · Accuracy 0% — click a lane (or A S D F) as a note reaches the line.");
+        activityArea.getChildren().setAll(
+                smallLabel("Notes are born from your music's beats — hit PERFECT for 100, GOOD for 50. A miss breaks the combo."),
+                beatCanvas, beatHud);
+        startBeatTimer();
+        beatCanvas.requestFocus();
+    }
+
+    private double laneWidth() {
+        return beatCanvas.getWidth() / aura.activity.BeatCatcherGame.LANES;
+    }
+
+    private void beatLaneTap(double x) {
+        int lane = (int) Math.max(0, Math.min(
+                aura.activity.BeatCatcherGame.LANES - 1, x / laneWidth()));
+        long nowMs = System.currentTimeMillis();
+        switch (beatGame.tap(lane, gameNow)) {
+            case PERFECT -> {
+                beatFeedback = "PERFECT +" + aura.activity.BeatCatcherGame.SCORE_PERFECT;
+                beatFeedbackUntilMs = nowMs + 550;
+            }
+            case GOOD -> {
+                beatFeedback = "GOOD +" + aura.activity.BeatCatcherGame.SCORE_GOOD;
+                beatFeedbackUntilMs = nowMs + 550;
+            }
+            case NONE -> { /* empty tap: no feedback, no penalty */ }
+        }
+    }
+
+    private void startBeatTimer() {
+        if (beatTimer != null) return;
+        gameLastNanos = -1;
+        beatTimer = new javafx.animation.AnimationTimer() {
+            @Override
+            public void handle(long now) {
+                tickClock(now);
+                beatGame.tick(gameNow);
+                renderBeat();
+            }
+        };
+        beatTimer.start();
+    }
+
+    private void renderBeat() {
+        javafx.scene.canvas.GraphicsContext g = beatCanvas.getGraphicsContext2D();
+        double w = beatCanvas.getWidth();
+        double h = beatCanvas.getHeight();
+        double laneW = laneWidth();
+        double hitY = h - 54;
+
+        g.setFill(Color.web("#0b1026"));
+        g.fillRect(0, 0, w, h);
+        g.setFill(Color.web("#ffffff", 0.03));
+        for (int i = 0; i < aura.activity.BeatCatcherGame.LANES; i += 2) {
+            g.fillRect(i * laneW, 0, laneW, h);
+        }
+        g.setStroke(Color.web("#334155"));
+        g.setLineWidth(1);
+        for (int i = 1; i < aura.activity.BeatCatcherGame.LANES; i++) {
+            g.strokeLine(i * laneW, 0, i * laneW, h);
+        }
+
+        Theme th = themeController.getCurrentTheme();
+        Color accent = th == null ? Color.web("#22d3ee") : th.getAccentColor();
+
+        g.setStroke(accent);
+        g.setLineWidth(2);
+        g.strokeLine(0, hitY, w, hitY);
+        g.setFill(Color.web("#94a3b8"));
+        g.setFont(Font.font("Segoe UI", FontWeight.BOLD, 13));
+        String[] keys = {"A", "S", "D", "F"};
+        for (int i = 0; i < aura.activity.BeatCatcherGame.LANES; i++) {
+            g.fillText(keys[i], i * laneW + laneW / 2 - 4, h - 16);
+        }
+
+        double topY = 14;
+        for (aura.activity.BeatCatcherGame.Note n : beatGame.activeNotes()) {
+            double p = (n.hitTimeSec - gameNow) / aura.activity.BeatCatcherGame.TRAVEL_SEC;
+            double y = hitY - p * (hitY - topY);
+            if (y < -24 || y > h + 24) continue;
+            double x = n.lane * laneW + 7;
+            g.setFill(accent);
+            g.fillRoundRect(x, y - 9, laneW - 14, 18, 10, 10);
+        }
+
+        if (System.currentTimeMillis() < beatFeedbackUntilMs) {
+            g.setFill(Color.WHITE);
+            g.setFont(Font.font("Segoe UI", FontWeight.BOLD, 17));
+            g.setTextAlign(javafx.scene.text.TextAlignment.CENTER);
+            g.fillText(beatFeedback, w / 2, 32);
+            g.setTextAlign(javafx.scene.text.TextAlignment.LEFT);
+        }
+
+        String summary = String.format(
+                "Score %d · Combo %d (best %d) · Accuracy %.0f%% · Perfect %d · Good %d · Miss %d",
+                beatGame.getScore(), beatGame.getCombo(), beatGame.getMaxCombo(), beatGame.accuracy(),
+                beatGame.getPerfect(), beatGame.getGood(), beatGame.getMisses());
+        if (!summary.equals(lastBeatSummary)) {
+            lastBeatSummary = summary;
+            beatHud.setText(summary);
+        }
+    }
+
+    // --------------------------------------------------------- Ripple Pond
+
+    private void showRipple() {
+        stopBreathing();
+        stopAlong();
+        stopGames();
+        sketchVisible = false;
+        rippleVisible = true;
+        activityTitle.setText("Ripple Pond — meet the music's ripples (Calm)");
+        if (!rippleUiBuilt) {
+            rippleUiBuilt = true;
+            rippleHud.setFont(Font.font("Segoe UI", FontWeight.SEMI_BOLD, 13));
+            rippleHud.setTextFill(Color.web("#e2e8f0"));
+            rippleHud.setWrapText(true);
+            rippleCanvas.setOnMouseClicked(e -> rippleGame.tap(e.getX(), e.getY()));
+        }
+        rippleGame.reset();
+        lastRippleSummary = "";
+        rippleHud.setText("Resonances 0 — tap the pond to send your ripple.");
+        activityArea.getChildren().setAll(
+                smallLabel("The music drops rings where its beats land. Tap anywhere: your ring resonates with a music ring the moment their fronts touch. No fail state — just calm."),
+                rippleCanvas, rippleHud);
+        startRippleTimer();
+    }
+
+    private void startRippleTimer() {
+        if (rippleTimer != null) return;
+        gameLastNanos = -1;
+        rippleTimer = new javafx.animation.AnimationTimer() {
+            @Override
+            public void handle(long now) {
+                double dt = tickClock(now);
+                int fresh = rippleGame.update(dt);
+                if (fresh > 0) {
+                    rippleFeedback = "RESONANCE ×" + rippleGame.getResonances();
+                    rippleFeedbackUntilMs = System.currentTimeMillis() + 700;
+                }
+                renderRipple();
+            }
+        };
+        rippleTimer.start();
+    }
+
+    private void renderRipple() {
+        javafx.scene.canvas.GraphicsContext g = rippleCanvas.getGraphicsContext2D();
+        double w = rippleCanvas.getWidth();
+        double h = rippleCanvas.getHeight();
+
+        g.setFill(Color.web("#0a1730"));
+        g.fillRect(0, 0, w, h);
+        g.setStroke(Color.web("#12234a"));
+        g.setLineWidth(1);
+        for (int i = 1; i < 5; i++) {
+            g.strokeLine(0, i * h / 5.0, w, i * h / 5.0);
+        }
+
+        Theme th = themeController.getCurrentTheme();
+        String accentHex = th == null ? "#22d3ee" : hexOf(th.getAccentColor());
+        for (aura.activity.RipplePondGame.Ring r : rippleGame.rings()) {
+            double fade = Math.max(0.12, 1.0 - r.r / r.maxR);
+            g.setStroke(r.player ? Color.web("#e2e8f0", fade) : Color.web(accentHex, fade));
+            g.setLineWidth(r.player ? 2.5 : 1.8);
+            g.strokeOval(r.x - r.r, r.y - r.r, r.r * 2, r.r * 2);
+        }
+
+        if (System.currentTimeMillis() < rippleFeedbackUntilMs) {
+            g.setFill(Color.WHITE);
+            g.setFont(Font.font("Segoe UI", FontWeight.BOLD, 17));
+            g.setTextAlign(javafx.scene.text.TextAlignment.CENTER);
+            g.fillText(rippleFeedback, w / 2, 32);
+            g.setTextAlign(javafx.scene.text.TextAlignment.LEFT);
+        }
+
+        String summary = String.format("Resonances %d · Rings live %d — tap to send your ripple",
+                rippleGame.getResonances(), rippleGame.activeRings());
+        if (!summary.equals(lastRippleSummary)) {
+            lastRippleSummary = summary;
+            rippleHud.setText(summary);
+        }
+    }
+
+    // --------------------------------------------------------- Mood Garden
+
+    private static final int GARDEN_PER_ROW = 6;
+    private static final double GARDEN_CELL_W = 760.0 / GARDEN_PER_ROW;
+    private static final int GARDEN_MAX_VISIBLE = 12;
+
+    private static double gardenCx(int idx) {
+        return (idx % GARDEN_PER_ROW + 0.5) * GARDEN_CELL_W;
+    }
+
+    private static double gardenBaseY(int idx) {
+        return 130 + (idx / GARDEN_PER_ROW) * 150;
+    }
+
+    private void showGarden() {
+        stopBreathing();
+        stopAlong();
+        stopGames();
+        sketchVisible = false;
+        gardenVisible = true;
+        activityTitle.setText("Mood Garden — grow a plant with your listening (Classical)");
+        if (!gardenUiBuilt) {
+            gardenUiBuilt = true;
+            gardenHud.setFont(Font.font("Segoe UI", FontWeight.SEMI_BOLD, 13));
+            gardenHud.setTextFill(Color.web("#e2e8f0"));
+            gardenHud.setWrapText(true);
+            gardenCanvas.setOnMouseClicked(e -> waterAt(e.getX(), e.getY()));
+        }
+        Song cur = service.getCurrentSong();
+        if (cur != null) {
+            // The song you are listening to right now gets its seed (idempotent).
+            garden().plant(cur.getId(), cur.getThemeKey(), cur.getTitle(), java.time.LocalDate.now());
+        }
+        lastGardenSummary = "";
+        activityArea.getChildren().setAll(
+                smallLabel("Every song you play plants a seed; it grows with real listening time. Tap a plant the instant the music peaks to water it (+4%)."),
+                gardenCanvas, gardenHud);
+        startGardenTimer();
+    }
+
+    private void startGardenTimer() {
+        if (gardenTimer != null) return;
+        gameLastNanos = -1;
+        gardenTimer = new javafx.animation.AnimationTimer() {
+            @Override
+            public void handle(long now) {
+                tickClock(now);
+                renderGarden();
+            }
+        };
+        gardenTimer.start();
+    }
+
+    private int plantIndexAt(double x, double y, int count) {
+        int visible = Math.min(count, GARDEN_MAX_VISIBLE);
+        for (int i = 0; i < visible; i++) {
+            double cx = gardenCx(i);
+            double base = gardenBaseY(i);
+            if (x >= cx - GARDEN_CELL_W / 2 && x <= cx + GARDEN_CELL_W / 2
+                    && y >= base - 125 && y <= base + 16) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private String gardenFeedback = "";
+    private long gardenFeedbackUntilMs;
+
+    private void waterAt(double x, double y) {
+        aura.store.MoodGarden g = garden();
+        List<aura.store.MoodGarden.Plant> plants = g.plants();
+        int idx = plantIndexAt(x, y, plants.size());
+        if (idx < 0) return;
+        aura.store.MoodGarden.Plant p = plants.get(idx);
+        long nowMs = System.currentTimeMillis();
+        if (p.growth() >= aura.store.MoodGarden.MAX_GROWTH) {
+            gardenFeedback = p.title() + " has fully bloomed — beautiful!";
+            gardenFeedbackUntilMs = nowMs + 1400;
+            return;
+        }
+        if (gameNow - lastGardenPeakSec <= 0.55) {
+            g.water(p.songId());
+            aura.store.MoodGarden.Plant after = g.get(p.songId());
+            double growth = after == null ? p.growth() : after.growth();
+            gardenFeedback = String.format("Watered %s on the beat → %s · %.0f%%",
+                    p.title(), aura.store.MoodGarden.stageName(growth), growth);
+            gardenFeedbackUntilMs = nowMs + 1600;
+        } else {
+            gardenFeedback = "Wait for a beat — tap the plant the instant the music peaks.";
+            gardenFeedbackUntilMs = nowMs + 1600;
+        }
+    }
+
+    private void renderGarden() {
+        javafx.scene.canvas.GraphicsContext g = gardenCanvas.getGraphicsContext2D();
+        double w = gardenCanvas.getWidth();
+        double h = gardenCanvas.getHeight();
+
+        g.setFill(Color.web("#0c1a2e"));
+        g.fillRect(0, 0, w, h);
+        // two terraces of soil
+        g.setFill(Color.web("#241811"));
+        g.fillRoundRect(10, 128, w - 20, 20, 8, 8);
+        g.fillRoundRect(10, 278, w - 20, 20, 8, 8);
+
+        aura.store.MoodGarden gdn = garden();
+        List<aura.store.MoodGarden.Plant> plants = gdn.plants();
+        Song cur = service.getCurrentSong();
+
+        if (plants.isEmpty()) {
+            g.setFill(Color.web("#94a3b8"));
+            g.setFont(Font.font("Segoe UI", 14));
+            g.setTextAlign(javafx.scene.text.TextAlignment.CENTER);
+            g.fillText("No plants yet — press Play on a song; every song plants a seed.", w / 2, h / 2);
+            g.setTextAlign(javafx.scene.text.TextAlignment.LEFT);
+        }
+
+        int visible = Math.min(plants.size(), GARDEN_MAX_VISIBLE);
+        for (int i = 0; i < visible; i++) {
+            aura.store.MoodGarden.Plant p = plants.get(i);
+            double cx = gardenCx(i);
+            double base = gardenBaseY(i);
+            double growth = p.growth();
+            int stage = aura.store.MoodGarden.stage(growth);
+            boolean isCurrent = cur != null && cur.getId() != null && cur.getId().equals(p.songId());
+
+            if (isCurrent) {
+                g.setFill(Color.web("#22d3ee", 0.08));
+                g.fillRoundRect(cx - GARDEN_CELL_W / 2 + 6, base - 125, GARDEN_CELL_W - 12, 141, 12, 12);
+            }
+
+            double stemH = 14 + growth * 0.95;
+            double topY = base - stemH;
+            if (stage == 0) {
+                g.setFill(Color.web("#78716c"));
+                g.fillOval(cx - 5, base - 7, 10, 7);
+            } else {
+                g.setStroke(Color.web("#4ade80"));
+                g.setLineWidth(2.5);
+                g.strokeLine(cx, base, cx, topY);
+                if (stage >= 1) {
+                    g.setFill(Color.web("#4ade80"));
+                    double leafY = base - stemH * 0.55;
+                    g.fillOval(cx - 17, leafY - 4, 17, 8);
+                    g.fillOval(cx, leafY + 3, 17, 8);
+                }
+                if (stage == 3) {
+                    g.setFill(Color.web(moodColor(p.mood())));
+                    g.fillOval(cx - 6, topY - 7, 12, 12);
+                } else if (stage == 4) {
+                    g.setFill(Color.web(moodColor(p.mood())));
+                    for (int k = 0; k < 6; k++) {
+                        double a = k * Math.PI / 3.0;
+                        g.fillOval(cx + Math.cos(a) * 7 - 5, topY + Math.sin(a) * 7 - 5, 10, 10);
+                    }
+                    g.setFill(Color.web("#fde68a"));
+                    g.fillOval(cx - 4, topY - 4, 8, 8);
+                }
+            }
+
+            g.setFill(Color.web("#94a3b8"));
+            g.setFont(Font.font("Segoe UI", 10));
+            g.setTextAlign(javafx.scene.text.TextAlignment.CENTER);
+            g.fillText((int) Math.round(growth) + "%", cx, base + 14);
+            if (isCurrent) {
+                g.setFill(Color.web("#22d3ee"));
+                g.setFont(Font.font("Segoe UI", FontWeight.BOLD, 11));
+                g.fillText("♪ now playing", cx, Math.max(14, base - 132));
+            }
+            g.setTextAlign(javafx.scene.text.TextAlignment.LEFT);
+            g.setTextAlign(javafx.scene.text.TextAlignment.LEFT);
+        }
+
+        if (System.currentTimeMillis() < gardenFeedbackUntilMs) {
+            g.setFill(Color.WHITE);
+            g.setFont(Font.font("Segoe UI", FontWeight.BOLD, 15));
+            g.setTextAlign(javafx.scene.text.TextAlignment.CENTER);
+            g.fillText(gardenFeedback, w / 2, 30);
+            g.setTextAlign(javafx.scene.text.TextAlignment.LEFT);
+        }
+
+        String summary = String.format("%d plants · overall %.0f%% · %d bloomed%s",
+                plants.size(), gdn.overallGrowth(), gdn.matureCount(),
+                plants.size() > GARDEN_MAX_VISIBLE
+                        ? " · " + (plants.size() - GARDEN_MAX_VISIBLE) + " older off-screen"
+                        : "");
+        if (!summary.equals(lastGardenSummary)) {
+            lastGardenSummary = summary;
+            gardenHud.setText(summary);
+        }
+    }
+
+    private static String moodColor(String mood) {
+        if (mood == null || mood.isBlank()) return "#22d3ee";
+        return switch (mood.toLowerCase(java.util.Locale.ROOT)) {
+            case "calm" -> "#38bdf8";
+            case "classical" -> "#a78bfa";
+            case "focus" -> "#34d399";
+            case "happy", "pop" -> "#fbbf24";
+            case "energetic" -> "#f43f5e";
+            default -> "#22d3ee";
+        };
+    }
+
+    private static String hexOf(Color c) {
+        return String.format("#%02x%02x%02x",
+                (int) Math.round(c.getRed() * 255),
+                (int) Math.round(c.getGreen() * 255),
+                (int) Math.round(c.getBlue() * 255));
     }
 }
