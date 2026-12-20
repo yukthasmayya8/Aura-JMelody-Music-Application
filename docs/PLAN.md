@@ -131,6 +131,69 @@ SUCCESS** (18 new `RelaxTests`); 15 real-window screenshots pixel-verified
 
 ---
 
+## STEP 3 — Item 5 record: Settings (2026-12-20)
+
+**Nav is now 8 buttons:** `0 Home · 1 Player · 2 My Library · 3 Relax ·
+4 Create · 5 Companion · 6 Insights · 7 Settings` (`--page=settings|prefs|options`).
+
+| Section | What it really does |
+| --- | --- |
+| Appearance | 8 swatches — **Auto + 7 theme keys**; clicking a swatch pins it on the one shared `ThemeController` (`setPinnedTheme`), Auto unpins and the song decides again |
+| Mode | Normal / Easy / Kids / Travel chips, one at a time, with a live "N of M tracks listed" count and an honest per-mode description |
+| Font size | 80–150 % slider; `root` is laid out at scene/scale and rendered at scale, so text+layout zoom together while the window keeps its size (pages reflow, never clip); Easy Mode floors the effective scale at 110 % |
+| Accessibility | Reduce motion stops the Live Aura animation and makes theme changes instant swaps; breathing guidance and the games keep moving — they are content, not decoration |
+| Phone preview | pages area becomes a 390 × 844 frame (explicit min so the frame really is phone-wide, rounded clip so wider children cannot bleed); the navigation stays outside the frame |
+| footer | "Saved automatically to data/settings.json · nothing leaves this device" |
+
+**Persistence:** `SettingsStore` → `data/settings.json`, every value validated
+(theme keys, modes, font clamped 0.80–1.50); a corrupt file is kept as
+`settings.invalid`, defaults load, and the warning is surfaced — never silent.
+
+**Kids Mode = verified PD subset only** — `isKidFriendly` accepts
+"public domain" / "cc0" / "pd mark" in the licence string (CC BY / NC / ND
+excluded). `filterFor` lists it, `trackPolicy` gates the ONE `PlaybackService`
+at `startTrack` entry: publishes the reason as an error message and touches
+nothing else (no state change, the playing track is never stopped by the gate
+itself). Library favourites are not hidden — they are blocked at playback with
+the same written reason.
+
+**Travel Mode = offline** — listing prefers the cached predicate and
+`FileAudioCacheService.setOfflineMode(true)` refuses network hops in
+`resolve()` (local files and cache hits still resolve; the IOException message
+names Travel Mode).
+
+**Easy Mode** = bigger nav padding/font on every `showPage` + the font floor.
+**Mode changes** re-filter the shared queue in place (views hold it by
+reference; `PlayerView` gets `setQueue` again), refresh Home (with honest
+empty-state hints: "no downloaded tracks yet", "no public-domain tracks — AURA
+never fakes a kids catalogue"), and stop the current track only if the new
+mode forbids it, with a written reason.
+
+**Files:** new `store/SettingsStore`, `ui/SettingsView`; `theme/ThemeService`
+gained `byKey()/keys()` + `ThemeController.setPinnedTheme`; `PlaybackService`
+gained `setTrackPolicy`; `FileAudioCacheService` gained offline mode;
+`PlayerView`/`RelaxOverlay` gained reduce-motion hooks; `HomeView` gained
+`refreshCatalogue()/setEmptyHint`; `AuraPlayerApp` wired (8th nav, page #7,
+`fitRoot` scale transform, phone-preview `centerWrap`, `modeChanged`
+consumer). Demo-only launch flags `--mode= --theme= --font= --phone` apply to
+one run and never rewrite the saved file.
+
+**Verification (2026-12-20):** `mvn clean test` → **204 / 204 green, BUILD
+SUCCESS** (14 new `SettingsTests`); 9 real-window screenshots pixel-verified:
+
+| Shot | Pixel check |
+| --- | --- |
+| i5-settings | ✅ nav active 574–622 (Settings, 8th); 8 swatches on ONE row (x304–1231); Auto border x304–408 |
+| i5-theme `--theme=classical` | ✅ selected border moved to swatch index 3 (x658–762); status line text changed |
+| i5-kids / i5-travel | ✅ nav 598; chip selection + description + count lines changed (diff vs default) |
+| i5-easy `--mode=easy` | ✅ Home active; nav button 68 px tall vs 46 px default |
+| i5-font `--font=1.35` | ✅ Home active; nav 62 px = 46 × 1.35 (zoom is real) |
+| i5-phone `--phone` | ✅ cyan frame borders 487 px apart = 390 logical @1.25 scale; page content clipped to the frame |
+| i5-playertheme vs i5-playerdefault | ✅ player accent cyan when Auto, gone when Classical is pinned (pin reaches the player) |
+| launch logs | ✅ no application exceptions (only benign force-kill Maven errors) |
+
+---
+
 ## Data & JSON migration plan (no data loss)
 
 | File | Change |
@@ -160,7 +223,7 @@ SUCCESS** (18 new `RelaxTests`); 15 real-window screenshots pixel-verified
 | 2 | ✅ `c2aa80d` | this file — STEP 0 verification record + STEP 1 plan |
 | 3 | ✅ `28ddeaa` | Item 1 — Companion Dock: notes/tasks stores, always-on-top dock, focus timer, Notes page, Moment Pins (+ tests) |
 | 4 | ✅ this commit | Item 2 — Relax Mode: 7-button nav restructure, Relax/Create pages, Breathing Volume (4-4/box/4-7-8), wind-down, Stress Buster, near-black overlay, Unwind games (+ tests) |
-| 5 | Item 5 | Themes ×8, Easy/Kids/Travel, font scale, a11y, responsive + phone preview (+ tests) |
+| 5 | ✅ this commit | Item 5 — Settings: 8-button nav, theme pin ×8, Easy/Kids/Travel modes (PD-only + offline gate), font scale, reduce motion, phone preview (+ 14 tests) |
 | 6 | Item 3 | Mood check-in → Session presets, honest summaries, About disclaimer (+ tests) |
 | 7 | Item 4 | 6 ambient Canvas scenes, fullscreen Visual Mode, reduce-motion (+ tests) |
 | 8 | Item 6 | language/artist/occasion on `Song` + migration tests, filter chips, My Music import/DnD |

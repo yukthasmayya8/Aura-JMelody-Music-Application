@@ -51,6 +51,7 @@ public class RelaxOverlay extends StackPane {
     private EventHandler<MouseEvent> wakeHandler;
     private EventHandler<KeyEvent> escHandler;
     private boolean shown;
+    private java.util.function.BooleanSupplier reduceMotion = () -> false;
 
     public RelaxOverlay(PlaybackService service, BreathingTimer breathing) {
         this.service = service;
@@ -111,6 +112,12 @@ public class RelaxOverlay extends StackPane {
         updateCircle();
 
         autoHide.setOnFinished(e -> {
+            if (reduceMotion.getAsBoolean()) {
+                // Reduce motion (Settings): hide instantly, same behaviour.
+                chrome.setOpacity(0);
+                chrome.setMouseTransparent(true);
+                return;
+            }
             FadeTransition fade = new FadeTransition(Duration.millis(700), chrome);
             fade.setFromValue(chrome.getOpacity());
             fade.setToValue(0);
@@ -177,11 +184,24 @@ public class RelaxOverlay extends StackPane {
             addEventFilter(MouseEvent.MOUSE_PRESSED, wakeHandler);
         }
         chrome.setMouseTransparent(false);
-        FadeTransition in = new FadeTransition(Duration.millis(350), chrome);
-        in.setFromValue(chrome.getOpacity());
-        in.setToValue(1);
-        in.play();
+        if (reduceMotion.getAsBoolean()) {
+            chrome.setOpacity(1); // Reduce motion (Settings): no fade in.
+        } else {
+            FadeTransition in = new FadeTransition(Duration.millis(350), chrome);
+            in.setFromValue(chrome.getOpacity());
+            in.setToValue(1);
+            in.play();
+        }
         autoHide.playFromStart();
+    }
+
+    /**
+     * Settings › Accessibility — Reduce motion (Item 5): the chrome appears
+     * and disappears instantly instead of fading. Breathing (the circle and
+     * volume) is guidance the user asked for and keeps animating.
+     */
+    public void setReduceMotion(java.util.function.BooleanSupplier supplier) {
+        reduceMotion = supplier == null ? () -> false : supplier;
     }
 
     private void updateCircle() {

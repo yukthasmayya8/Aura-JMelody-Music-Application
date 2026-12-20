@@ -106,6 +106,10 @@ public class PlaybackService {
     private final SpectrumRecorder spectrumRecorder = new SpectrumRecorder();
     private java.util.function.Consumer<Song> trackFinishedListener;
 
+    // Settings modes (Item 5): Kids/Travel gate every start on the ONE service.
+    private java.util.function.Predicate<Song> trackPolicy;
+    private String trackPolicyMessage;
+
     private void publishQueueState() {
         queueIndexProp.set(queue.currentIndex());
         queueSizeProp.set(queue.size());
@@ -339,9 +343,34 @@ public class PlaybackService {
         }
     }
 
+    /**
+     * Settings modes (Item 5): gate every track start — manual play, queue
+     * step, and auto-advance — through one predicate. A rejected track never
+     * starts: the friendly message is published and whatever is already
+     * playing keeps playing (no stutter, no second player).
+     *
+     * @param allowed          songs the current mode permits; null = no gate
+     * @param blockedMessage   shown in the Player's message line when blocked
+     */
+    public void setTrackPolicy(java.util.function.Predicate<Song> allowed, String blockedMessage) {
+        this.trackPolicy = allowed;
+        this.trackPolicyMessage = blockedMessage;
+    }
+
+    /** Current mode gate (null when no mode is filtering playback). */
+    public java.util.function.Predicate<Song> getTrackPolicy() { return trackPolicy; }
+
     private void startTrack(Song song, boolean forceReload) {
         if (song == null) {
             fail("No track selected. Choose a song, then press Play.");
+            return;
+        }
+        if (trackPolicy != null && !trackPolicy.test(song)) {
+            // Blocked by Kids/Travel Mode: publish the reason only — the state
+            // and any currently-playing track stay untouched.
+            errorMessage.set(trackPolicyMessage == null
+                    ? "This track is not available in the current Settings mode."
+                    : trackPolicyMessage);
             return;
         }
         PlaybackState s = state.get();
@@ -632,6 +661,8 @@ public interface AudioCacheService {
 public static class FileAudioCacheService implements AudioCacheService {
 
     private final Path cacheDir;
+    /** Travel Mode (Item 5): refuse network downloads; local files still resolve. */
+    private volatile boolean offlineMode;
 
     public FileAudioCacheService() {
         this(Path.of(System.getProperty("user.home"), ".aura", "cache"));
@@ -642,6 +673,11 @@ public static class FileAudioCacheService implements AudioCacheService {
     }
 
     public Path getCacheDir() { return cacheDir; }
+
+    /** Travel Mode: when on, only already-local/cached audio resolves. */
+    public void setOfflineMode(boolean on) { this.offlineMode = on; }
+
+    public boolean isOfflineMode() { return offlineMode; }
 
     @Override
     public Optional<File> getCachedFile(Song song) {
@@ -701,6 +737,12 @@ public static class FileAudioCacheService implements AudioCacheService {
             if (Files.isRegularFile(target) && Files.size(target) > 0) {
                 song.setCacheStatus(CacheStatus.CACHED);
                 return target.toFile();
+            }
+            if (offlineMode) {
+                // Travel Mode (Item 5): local/cached hits above still work —
+                // only the network hop is refused, with a readable reason.
+                throw new IOException("Travel Mode is on — “" + song.getTitle()
+                        + "” has not been downloaded yet. Turn Travel Mode off in Settings to stream it.");
             }
             download(url, target);
             if (!Files.isRegularFile(target) || Files.size(target) == 0) {

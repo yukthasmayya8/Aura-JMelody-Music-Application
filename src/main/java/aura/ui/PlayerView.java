@@ -761,12 +761,31 @@ public class PlayerView extends StackPane {
 
     // ------------------------------------------------------------------- theme
 
+    private boolean reduceMotion = false;
+
+    /**
+     * Settings › Accessibility — Reduce motion (Item 5). Stops the decorative
+     * Live Aura animation and makes theme changes swap instantly instead of
+     * crossfading. Breathing guidance and the games are deliberately
+     * unaffected: those are content the user opted into, not decoration.
+     */
+    public void setReduceMotion(boolean on) {
+        reduceMotion = on;
+        if (auroraTimer == null) return;
+        if (on) auroraTimer.stop();
+        else auroraTimer.play();
+    }
+
+    /** True while Settings › Reduce motion is on. */
+    public boolean isReduceMotion() { return reduceMotion; }
+
     private void applyTheme(Theme theme) {
         if (theme == null) return;
         LinearGradient grad = new LinearGradient(0, 0, 1, 1, true, javafx.scene.paint.CycleMethod.NO_CYCLE,
                 new Stop(0, theme.getTopColor()), new Stop(0.55, theme.getMidColor()), new Stop(1, theme.getBottomColor()));
         Background bg = new Background(new BackgroundFill(grad, CornerRadii.EMPTY, Insets.EMPTY));
-        if (bgBack.getBackground() == null) {
+        if (bgBack.getBackground() == null || reduceMotion) {
+            // First paint, or Reduce motion (Settings): swap instantly — no crossfade.
             bgBack.setBackground(bg);
             bgFront.setBackground(bg);
             bgFront.setOpacity(0);

@@ -74,6 +74,7 @@ public class HomeView extends VBox {
     private aura.store.ListeningStats stats;
     private Slider stretchSlider;
     private FlowPane stretchCards;
+    private String emptyHint;
 
     public HomeView(List<Song> catalogue, PlaybackService service, PlayerView playerView,
              Runnable showPlayer, Runnable showJourney, Runnable showLibrary) {
@@ -255,14 +256,34 @@ public class HomeView extends VBox {
         searchField.selectAll();
     }
 
+    /**
+     * Settings modes (Item 5): the catalogue list is shared and filtered in
+     * place, so re-run the card grid with the current search text.
+     */
+    public void refreshCatalogue() {
+        String q = searchField == null ? null : searchField.getText();
+        rebuildCards(q == null ? "" : q.strip().toLowerCase(java.util.Locale.ROOT));
+    }
+
+    /**
+     * Shown instead of the generic empty message when the catalogue itself is
+     * empty (Kids/Travel filtered it down), so the state explains itself.
+     */
+    public void setEmptyHint(String hint) {
+        this.emptyHint = hint;
+    }
+
     private void rebuildCards(String filter) {
         cards.getChildren().clear();
         for (Song song : SongSearch.filter(catalogue, filter)) {
             cards.getChildren().add(songCard(song));
         }
         if (cards.getChildren().isEmpty()) {
-            Label none = new Label("No songs match. Try another search or mood.");
+            String text = filter.isBlank() && emptyHint != null ? emptyHint
+                    : "No songs match. Try another search or mood.";
+            Label none = new Label(text);
             none.setTextFill(Color.web("#94a3b8"));
+            none.setWrapText(true);
             cards.getChildren().add(none);
         }
     }

@@ -148,6 +148,21 @@ class DefaultThemeService implements ThemeService {
 
     private void put(Theme t) { byKey.put(t.getKey(), t); }
 
+    /** Settings (Item 5): look a theme up by key for pinning; empty = unknown. */
+    public Optional<Theme> byKey(String key) {
+        if (key == null) return Optional.empty();
+        return Optional.ofNullable(byKey.get(key.trim().toLowerCase(java.util.Locale.ROOT)));
+    }
+
+    /** Every selectable theme key in declaration order (the Settings swatches). */
+    public List<String> keys() {
+        List<String> out = new ArrayList<>();
+        for (String k : byKey.keySet()) {
+            if (!out.contains(k) && byKey.get(k).getKey().equals(k)) out.add(k);
+        }
+        return out;
+    }
+
     @Override
     public Theme defaultTheme() {
         return byKey.get("default").withReason("Default atmosphere (balanced dark navy)");
@@ -205,6 +220,7 @@ class ThemeController {
     private final ChangeListener<PlaybackState> stateListener = (obs, o, n) -> evaluate();
     private final ChangeListener<Song> songListener = (obs, o, n) -> evaluate();
     private PlaybackService service;
+    private Theme pinned;
 
     public ThemeController(ThemeService themeService) {
         this.themeService = themeService;
@@ -238,15 +254,39 @@ class ThemeController {
     public ObjectProperty<Theme> currentThemeProperty() { return currentTheme; }
     public Theme getCurrentTheme() { return currentTheme.get(); }
 
+    /**
+     * Settings (Item 5): pin the visual theme so it no longer follows the
+     * song. {@code null} unpins and normal song-based decisions resume on the
+     * next state/song change (or immediately, if idle).
+     */
+    public void setPinnedTheme(Theme theme) {
+        this.pinned = theme;
+        if (theme != null) {
+            publish(theme.withReason("pinned in Settings"));
+        } else if (service != null) {
+            evaluate();
+        } else {
+            currentTheme.set(themeService.defaultTheme());
+        }
+    }
+
+    /** The pinned theme, or null when the theme follows the song. */
+    public Theme getPinnedTheme() { return pinned; }
+
     private void evaluate() {
         if (service == null) return;
-        decide(service.getState(), service.getCurrentSong(), themeService)
-                .ifPresent(t -> {
-                    Theme cur = currentTheme.get();
-                    if (cur == null || !cur.getKey().equals(t.getKey()) || !cur.getReason().equals(t.getReason())) {
-                        currentTheme.set(t);
-                    }
-                });
+        if (pinned != null) {
+            publish(pinned);
+            return;
+        }
+        decide(service.getState(), service.getCurrentSong(), themeService).ifPresent(this::publish);
+    }
+
+    private void publish(Theme t) {
+        Theme cur = currentTheme.get();
+        if (cur == null || !cur.getKey().equals(t.getKey()) || !cur.getReason().equals(t.getReason())) {
+            currentTheme.set(t);
+        }
     }
 
     /**

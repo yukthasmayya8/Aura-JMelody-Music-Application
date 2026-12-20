@@ -86,6 +86,13 @@ public class AuraPlayerApp extends Application {
     private javafx.animation.AnimationTimer gardenTicker;
     private aura.service.FocusTimer focusTimer;
     private aura.ui.CompanionDock companionDock;
+    private aura.ui.SettingsView settingsView;
+
+    /** Phone preview (Settings): a phone-sized frame around the pages area. */
+    private static final String PHONE_FRAME =
+            "-fx-background-color: #0b1026; -fx-border-color: #22d3ee; -fx-border-width: 2;"
+            + " -fx-border-radius: 18; -fx-background-radius: 18;";
+    private static final String PHONE_BACKDROP = "-fx-background-color: #04060f;";
 
     @Override
     public void start(Stage stage) throws Exception {
@@ -109,6 +116,26 @@ public class AuraPlayerApp extends Application {
             }
         }
 
+        // Companion Edition (Item 5): Settings live in one local JSON file and
+        // are loaded before anything is built, so modes/themes apply from the
+        // very first frame. allSongs is the unfiltered catalogue — modes filter
+        // the shared queue in place against it (and can restore it).
+        aura.store.SettingsStore settings = new aura.store.SettingsStore(Path.of("data"));
+        List<Song> allSongs = List.copyOf(queue);
+        // Optional demo launch flags (screenshots/scripts): apply to THIS run
+        // only — they never rewrite the user's saved settings.json.
+        for (String p : params) {
+            if (p.startsWith("--mode=")) settings.setModeSilent(p.substring("--mode=".length()));
+            if (p.startsWith("--font=")) {
+                try {
+                    settings.setFontScaleSilent(Double.parseDouble(p.substring("--font=".length())));
+                } catch (NumberFormatException ignored) {
+                    // A non-numeric --font value keeps the saved scale.
+                }
+            }
+            if (p.equals("--phone")) settings.setPhonePreviewSilent(true);
+        }
+
         // 2) The ONE shared playback engine + theme controller for the whole app
         LocalLibraryStore libraryStore = new LocalLibraryStore(Path.of("data"));
         LibraryService libraryService = new LibraryService(libraryStore);
@@ -129,8 +156,29 @@ public class AuraPlayerApp extends Application {
             seed.setDaemon(true);
             seed.start();
         };
-        playbackService = new PlaybackService(new PlaybackService.FileAudioCacheService(), recordingHistory);
-        themeController = new ThemeService.ThemeController(new ThemeService.DefaultThemeService(), playbackService);
+        PlaybackService.FileAudioCacheService audioCache = new PlaybackService.FileAudioCacheService();
+        playbackService = new PlaybackService(audioCache, recordingHistory);
+        ThemeService.DefaultThemeService themes = new ThemeService.DefaultThemeService();
+        themeController = new ThemeService.ThemeController(themes, playbackService);
+        // Settings modes (Item 5): filter the catalogue in place and gate the
+        // ONE service — Kids lists only the verified PD subset, Travel lists
+        // and plays only what is already downloaded (no network hop).
+        java.util.function.Predicate<Song> downloaded = s -> audioCache.getCachedFile(s).isPresent();
+        String initialMode = settings.getMode();
+        queue.clear();
+        queue.addAll(aura.store.SettingsStore.filterFor(initialMode, allSongs, downloaded));
+        playbackService.setTrackPolicy(aura.store.SettingsStore.trackPolicy(initialMode, downloaded),
+                aura.store.SettingsStore.policyMessage(initialMode));
+        audioCache.setOfflineMode(aura.store.SettingsStore.MODE_TRAVEL.equals(initialMode));
+        // Optional demo launch: --theme=<key> pins a theme for this run only.
+        for (String p : params) {
+            if (p.startsWith("--theme=")) {
+                String key = p.substring("--theme=".length()).trim();
+                java.util.Optional<ThemeService.Theme> t = themes.byKey(key);
+                settings.setThemeKeySilent(t.isPresent() ? key : aura.store.SettingsStore.THEME_AUTO);
+                t.ifPresent(themeController::setPinnedTheme);
+            }
+        }
         aura.store.NotesStore notesStore = new aura.store.NotesStore(Path.of("data"));
         galleryStore = new aura.activity.GalleryStore(Path.of("data"));
 
@@ -249,10 +297,52 @@ public class AuraPlayerApp extends Application {
             render.start();
         });
 
+        // ---- Settings (Item 5): the eighth page + live mode application ----
+        // A mode change re-filters the shared catalogue in place (every view
+        // holds the same list), re-gates the ONE service, and stops the current
+        // track only if the new mode forbids it — with a written reason.
+        Runnable[] applyAppearance = { () -> { } };
+        java.util.function.Function<String, String> modeChanged = mode -> {
+            java.util.function.Predicate<Song> policy =
+                    aura.store.SettingsStore.trackPolicy(mode, downloaded);
+            List<Song> allowed = aura.store.SettingsStore.filterFor(mode, allSongs, downloaded);
+            queue.clear();
+            queue.addAll(allowed);
+            playbackService.setTrackPolicy(policy, aura.store.SettingsStore.policyMessage(mode));
+            audioCache.setOfflineMode(aura.store.SettingsStore.MODE_TRAVEL.equals(mode));
+            StringBuilder result = new StringBuilder();
+            Song current = playbackService.getCurrentSong();
+            if (current != null && policy != null && !policy.test(current)) {
+                playbackService.stop();
+                result.append(" The current track stopped — it isn’t allowed in this mode.");
+            }
+            playerView.setQueue(queue);
+            if (allowed.isEmpty()) {
+                homeView.setEmptyHint(switch (mode) {
+                    case aura.store.SettingsStore.MODE_TRAVEL -> "Travel Mode: no downloaded tracks yet. "
+                            + "Turn Travel Mode off in Settings to browse and stream the full catalogue.";
+                    case aura.store.SettingsStore.MODE_KIDS -> "Kids Mode: no public-domain tracks are "
+                            + "available yet — AURA never fakes a kids catalogue.";
+                    default -> null;
+                });
+            } else {
+                homeView.setEmptyHint(null);
+            }
+            homeView.refreshCatalogue();
+            applyAppearance[0].run(); // Easy Mode restyles nav + font floor
+            return "Listing " + allowed.size() + " of " + allSongs.size() + " tracks." + result;
+        };
+        settingsView = new aura.ui.SettingsView(settings, allSongs, themes, themeController,
+                downloaded, modeChanged, () -> applyAppearance[0].run());
+        if (settings.getWarning() != null) {
+            // A corrupt file was kept for recovery — say so instead of hiding it.
+            System.err.println(settings.getWarning());
+        }
+
         javafx.scene.layout.StackPane pages = new javafx.scene.layout.StackPane(
                 wrapScroll(homeView), playerView, libraryView, wrapScrollCentered(relaxView),
                 wrapScrollCentered(createView), wrapScrollCentered(companionView),
-                wrapScroll(listeningView));
+                wrapScroll(listeningView), wrapScrollCentered(settingsView));
         // The pages area must fit the scene exactly: without this, a page's
         // wide content (long labels, the activity button row) inflates the
         // StackPane's minimum size, BorderPane then honours that minimum, and
@@ -272,16 +362,26 @@ public class AuraPlayerApp extends Application {
         Button createBtn = new Button("Create");
         Button companionBtn = new Button("Companion");
         Button insightsBtn = new Button("Insights");
-        Button[] navButtons = { homeBtn, playerBtn, libraryBtn, relaxBtn, createBtn, companionBtn, insightsBtn };
+        Button settingsBtn = new Button("Settings");
+        settingsBtn.setAccessibleText("Settings: themes, modes, font size, accessibility");
+        Button[] navButtons = { homeBtn, playerBtn, libraryBtn, relaxBtn, createBtn,
+                companionBtn, insightsBtn, settingsBtn };
+        int[] currentPage = { 0 };
         java.util.function.IntConsumer showPage = idx -> {
+            currentPage[0] = idx;
             for (int i = 0; i < pages.getChildren().size(); i++) {
                 pages.getChildren().get(i).setVisible(i == idx);
             }
+            // Easy Mode (Settings) makes every nav target bigger; the styles
+            // are re-applied on every navigation, so the change is instant.
+            boolean easy = aura.store.SettingsStore.MODE_EASY.equals(settings.getMode());
+            String pad = easy ? "14 16 14 16" : "10 14 10 14";
+            String size = easy ? "-fx-font-size: 15;" : "";
             for (int i = 0; i < navButtons.length; i++) {
                 boolean active = i == idx;
-                navButtons[i].setStyle("-fx-font-weight: bold; -fx-background-radius: 12; -fx-padding: 10 14 10 14;"
+                navButtons[i].setStyle("-fx-font-weight: bold; -fx-background-radius: 12; -fx-padding: " + pad + ";"
                         + "-fx-background-color: " + (active ? "#22d3ee" : "rgba(255,255,255,0.10)") + ";"
-                        + "-fx-text-fill: " + (active ? "#0b1026" : "#e2e8f0") + "; -fx-cursor: hand;");
+                        + "-fx-text-fill: " + (active ? "#0b1026" : "#e2e8f0") + ";" + size + " -fx-cursor: hand;");
             }
             if (idx == 0) homeView.refreshStretch();
             if (idx == 1) playerView.refreshPins();
@@ -290,6 +390,7 @@ public class AuraPlayerApp extends Application {
             if (idx == 4) createView.refresh();
             if (idx == 5) companionView.refresh();
             if (idx == 6) listeningView.refresh();
+            if (idx == 7) settingsView.refresh();
             // Leaving a page must stop its AnimationTimers (breathing, stress pond,
             // games, Draw Along pace dot) — no timer outlives the page.
             if (idx != 3) relaxView.stopTransient();
@@ -314,6 +415,7 @@ public class AuraPlayerApp extends Application {
         createBtn.setOnAction(e -> showPage.accept(4));
         companionBtn.setOnAction(e -> showPage.accept(5));
         insightsBtn.setOnAction(e -> showPage.accept(6));
+        settingsBtn.setOnAction(e -> showPage.accept(7));
         // Optional demo launch: --page=home|player|library|relax|create|companion|insights
         // (default home, or player when --play-first is used). Harmless in normal use.
         int startPage = 0;
@@ -326,6 +428,7 @@ public class AuraPlayerApp extends Application {
                     case "create", "playdo", "play-do", "do", "studio", "artwork", "drawalong", "gallery" -> 4;
                     case "companion", "notes", "tasks" -> 5;
                     case "listening", "stats", "insights" -> 6;
+                    case "settings", "prefs", "options" -> 7;
                     default -> 0;
                 };
             }
@@ -402,7 +505,8 @@ public class AuraPlayerApp extends Application {
         Label logoSub = new Label("Your Personal Soundspace");
         logoSub.setFont(Font.font("Segoe UI", 11));
         logoSub.setTextFill(Color.web("#94a3b8"));
-        VBox sidebar = new VBox(10, logo, logoSub, homeBtn, playerBtn, libraryBtn, relaxBtn, createBtn, companionBtn, insightsBtn);
+        VBox sidebar = new VBox(10, logo, logoSub, homeBtn, playerBtn, libraryBtn, relaxBtn,
+                createBtn, companionBtn, insightsBtn, settingsBtn);
         sidebar.setPrefWidth(190);
         sidebar.setPadding(new Insets(20, 16, 16, 16));
         sidebar.setStyle("-fx-background-color: rgba(255,255,255,0.04);"
@@ -410,7 +514,10 @@ public class AuraPlayerApp extends Application {
 
         BorderPane root = new BorderPane();
         root.setLeft(sidebar);
-        root.setCenter(pages);
+        // Phone preview (Settings): the pages area becomes a phone-sized frame
+        // centred in a darker backdrop; the navigation stays outside it.
+        javafx.scene.layout.StackPane centerWrap = new javafx.scene.layout.StackPane(pages);
+        root.setCenter(centerWrap);
 
         // ---- Mini-player: compact transport visible on every page ----
         Label miniTitle = new Label("Nothing playing — choose a song to start");
@@ -475,6 +582,51 @@ public class AuraPlayerApp extends Application {
         // --relaxmode: the scene exists now, so the overlay can register its
         // Esc filter and open (deferred from the flag loop above).
         if (relaxModeRequested[0]) relaxOverlay.show();
+
+        // ---- Settings (Item 5): font zoom, phone preview, reduce motion ----
+        // Font scale zooms text and layout TOGETHER: root is laid out at
+        // sceneSize/scale and rendered at `scale`, so the window never changes
+        // size while bigger text reflows the pages instead of clipping them.
+        final Runnable fitRoot = () -> {
+            double s = settings.effectiveFontScale();
+            root.setScaleX(s);
+            root.setScaleY(s);
+            double w = scene.getWidth() / s;
+            double h = scene.getHeight() / s;
+            root.setMinSize(w, h);
+            root.setPrefSize(w, h);
+            root.setMaxSize(w, h);
+        };
+        applyAppearance[0] = () -> {
+            fitRoot.run();
+            showPage.accept(currentPage[0]); // Easy Mode: restyle the nav buttons
+            if (settings.isPhonePreview()) {
+                // Explicit min overrides the children's computed min-width,
+                // so the frame really is phone-wide; the clip keeps any wider
+                // child from bleeding outside it.
+                pages.setMinSize(0, 0);
+                pages.setMaxSize(390, 844);
+                javafx.scene.shape.Rectangle clip = new javafx.scene.shape.Rectangle();
+                clip.widthProperty().bind(pages.widthProperty());
+                clip.heightProperty().bind(pages.heightProperty());
+                clip.setArcWidth(36);
+                clip.setArcHeight(36);
+                pages.setClip(clip);
+                pages.setStyle(PHONE_FRAME);
+                centerWrap.setStyle(PHONE_BACKDROP);
+            } else {
+                pages.setMinSize(0, 0);
+                pages.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
+                pages.setClip(null);
+                pages.setStyle("");
+                centerWrap.setStyle("");
+            }
+            playerView.setReduceMotion(settings.isReduceMotion());
+            relaxOverlay.setReduceMotion(settings::isReduceMotion);
+        };
+        scene.widthProperty().addListener((obs, o, n) -> fitRoot.run());
+        scene.heightProperty().addListener((obs, o, n) -> fitRoot.run());
+        applyAppearance[0].run();
 
         // ---- Keyboard shortcuts (documented in the README) ----
         // Space = play/pause (ignored while typing or when a button has focus),
