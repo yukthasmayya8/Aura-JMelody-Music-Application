@@ -1,0 +1,136 @@
+# AURA Companion Edition — Implementation Plan
+
+> **Product thesis:** people rarely watch a music app while listening. AURA
+> becomes a *companion* beside the music: eyes open → always-on-top Companion
+> Dock (notes, tasks, focus timer); eyes closed → near-black Relax mode where
+> the music itself guides breathing; all ages → Easy / Kids / Travel modes and
+> themes. **Pitch:** *"Other apps play music. AURA plays music and looks after
+> you while it plays."* Every decision below serves this thesis.
+
+---
+
+## STEP 0 — Verification record (2026-12-20)
+
+| Check | Result |
+| --- | --- |
+| Code + `git log` read | 6 phases shipped (`4a49934`), catalogue commit `8e41e2b`; nav = 7 buttons in `AuraPlayerApp`; activities in `PlayDoView`; `org.json` imported nowhere |
+| `mvn clean test` (clean build, JDK 21 / JavaFX 21) | **156 / 156 tests green, BUILD SUCCESS** |
+| Every page opened with `mvn javafx:run` (`--page=…` flags) | table below |
+| Audible playback | heard locally in earlier sessions; spectrum bars move with audio |
+| Not verifiable here | TLS trust on other JDK/networks, jpackage installer, GitHub Actions on push, any mobile build |
+
+### Page walk (`--page` launch flag, real window captured)
+
+All 11 states: AURA window bound (1343×972), app started, **no application
+exceptions in any launch log**, active-nav cyan row pixel-verified:
+
+| Page | State |
+| --- | --- |
+| home | ✅ nav 147–226 (Home active) |
+| player | ✅ nav 208–256 (Player active) |
+| journey | ✅ nav 269–317 (Journey active, demo journey generated) |
+| library | ✅ nav 391–439 (Library active) |
+| gallery | ✅ nav 452–500 (Artwork active) |
+| listening | ✅ nav 513–561 (Listening active) |
+| playdo (Sketch Studio) | ✅ nav 330–378 (Play & Do active) |
+| playdo `--activity=along` | ✅ nav 330–378 + Draw Along guide rendered |
+| playdo `--game=beat` | ✅ nav 330–378 |
+| playdo `--game=ripple` | ✅ nav 330–378 |
+| playdo `--game=garden` | ✅ nav 330–378 |
+
+---
+
+## STEP 1 — Page & feature inventory (KEEP / MERGE / REMOVE)
+
+### Current pages (nav indices from `AuraPlayerApp`)
+
+| Current page / feature | Decision | Reason |
+| --- | --- | --- |
+| **Home** (hero, search, mood chips, Stretch Me, song cards) | **KEEP** | landing pad; gains the mood check-in row |
+| **Player / Now Playing** (Live Aura, transport, focus, fingerprint, queue) | **KEEP** | core of the thesis; dock mirrors its controls |
+| **Mood Journey** | **KEEP → move under Relax** | a calming flow; belongs to Relax, not top-level nav |
+| **Play & Do → Sketch Studio** | **KEEP → Create** | creation tool, not a game |
+| **Play & Do → Draw Along** | **KEEP → Create** | creation tool; gets the 2.0 upgrade |
+| **Play & Do → Breathing** | **KEEP → Relax** | superseded/extended by Relax's Breathing Volume |
+| **Play & Do → Beat Catcher / Ripple Pond / Mood Garden** | **KEEP → Relax › Unwind** | games live under Unwind per spec |
+| **Play & Do → Memory Rhythm** | **MERGE → Relax › Unwind** | it is a game; keeps its tests, moves home |
+| **Play & Do → Song Quiz** | **REMOVE** | depends on the currently playing song, weakest fit with the companion thesis, no dedicated tests; its mood-suggestion strings are updated, nothing test-side is deleted |
+| **My Library** (Favourites, Recently Played, playlists, notes) | **KEEP** | gains My Music import + filter chips |
+| **My Artwork** (sketch gallery) | **KEEP → Create › My Artwork** | output of Sketch Studio |
+| **My Listening** (streaks, 7-day chart, daily challenge) | **KEEP → Insights** | renamed; absorbs Daily Challenge |
+| **Daily Challenge** | **MERGE → Insights** | single place for stats + goals |
+| **Focus Session** (on Player) | **KEEP → Companion + Sessions** | 25/5 pomodoro lives with the dock; summary shows notes/tasks/focus minutes |
+| **Fingerprint Poster** | **KEEP** | signature feature of Now Playing |
+| **Stretch Me** | **KEEP** | feeds Sessions' honest reasons |
+
+### New navigation (max 8)
+
+| # | Nav item | Contains |
+| --- | --- | --- |
+| 0 | **Home** | hero, mood check-in → Session starter, search, Stretch Me, song cards |
+| 1 | **Now Playing** | current player page (Live Aura, fingerprint, queue, seek + Moment Pin markers) |
+| 2 | **Library** | Favourites, Recently Played, playlists, **My Music** folder import, filter chips |
+| 3 | **Relax** | Mood Journey, Breathing Volume, Wind-down timer, Stress Buster, **Unwind** (Beat Catcher, Ripple Pond, Mood Garden, Memory Rhythm), ambient scene picker |
+| 4 | **Create** | Sketch Studio, Draw Along 2.0, My Artwork |
+| 5 | **Companion** | Quick notes (search/tag/edit/export), tasks, Moment Pins, dock toggle, focus timer + summary |
+| 6 | **Insights** | My Listening stats + streaks + 7-day chart + Daily Challenge (merged) |
+| 7 | **Settings** | themes, Easy/Kids/Travel modes, font scale, accessibility, reduce motion, phone preview, backup/restore, Credits & Licences, About |
+
+Old → new mapping: `0 Home→0`, `1 Player→1`, `2 Journey→Relax`, `3 Play&Do→ split (Create + Relax›Unwind)`, `4 Library→2`, `5 Gallery→Create`, `6 Listening→6`, new: Companion(5), Settings(7).
+
+---
+
+## Data & JSON migration plan (no data loss)
+
+| File | Change |
+| --- | --- |
+| `data/notes.json`, `data/tasks.json`, `data/pins.json` | **new** — companion notes/tasks/moment pins |
+| `data/settings.json` | **new** — theme, modes, font scale, reduce-motion, phone preview, dock position/size |
+| `data/library.json` (favourites/history/playlists) | `Song` gains optional `language`, `occasion` — absent in old JSON → default `null`, old files load unchanged |
+| `data/stats.json`, `challenge`, sketches | unchanged schema |
+| backup/restore | zip of `data/` (item 9) |
+
+## Licence rules (items 6 & 7)
+
+- New catalogue songs only from source metadata that states a licence; the
+  Hindi (CC BY-NC-ND 3.0) and Kannada (PD Mark) tracks in `8e41e2b` are the
+  template. Never invent artist/language/licence.
+- Export-to-folder policy: **enabled** for PD / CC0 / CC BY / CC BY-SA;
+  **disabled with tooltip** for NC/ND variants.
+
+---
+
+## Commit plan (one signed green commit per row)
+
+| # | Commit | Contents |
+| --- | --- | --- |
+| 1 | ✅ `8e41e2b` | Kannada & Hindi famous-artist catalogue + README + screenshots + scroll fix |
+| 2 | this file | STEP 0 verification record + STEP 1 plan |
+| 3 | Item 1 | Companion Dock: notes/tasks stores, always-on-top dock, focus timer, Notes page, Moment Pins (+ tests) |
+| 4 | Item 2 | Relax Mode: near-black auto-hide UI, Breathing Volume (PlaybackService only), 4-4/box/4-7-8, wind-down fade, Stress Buster (+ tests) |
+| 5 | Item 5 | Themes ×8, Easy/Kids/Travel, font scale, a11y, responsive + phone preview (+ tests) |
+| 6 | Item 3 | Mood check-in → Session presets, honest summaries, About disclaimer (+ tests) |
+| 7 | Item 4 | 6 ambient Canvas scenes, fullscreen Visual Mode, reduce-motion (+ tests) |
+| 8 | Item 6 | language/artist/occasion on `Song` + migration tests, filter chips, My Music import/DnD |
+| 9 | Item 9 | class splits, logging, backup/restore, Credits page, Java screenshot tool, jpackage, GitHub Actions |
+| 10 | README | rewrite last: pitch, feature table, who-is-it-for, screenshots, Mermaid, demo, real counts, mobile-readiness (Gluon path, not claimed) |
+| 11 | Item 7 | licence-gated download, Song Card PNG, playlist JSON/M3U (+ policy tests) |
+| 12 | Item 8 | Draw Along 2.0: 6+ lessons, demo pen, thumbnails, ghost guide, difficulties |
+
+## Risks & mitigations
+
+- **One shared `PlaybackService`** — dock, scenes, breathing and wind-down only
+  read state / ramp volume through it; every timer stops on close/leave.
+- **No dead buttons** — unfinished items are hidden, not disabled-with-hype.
+- **Kids catalogue may stay thin** — ship Kids Mode over the verified PD subset
+  and say so in Limitations (user-approved).
+- **Screenshot verification** stays pixel-based (nav-button rows) until the
+  Java screenshot tool lands in item 9.
+- Environment limits are reported as *not verified*, never assumed.
+
+## Definition of Done (final gate)
+
+Fresh clone → `mvn clean test` green → `mvn javafx:run` works, and a user can:
+play music · jot a work note and tick a task without leaving the app ·
+shrink to the Dock · close their eyes in Relax mode with breathing guided by
+the music · switch theme · switch to Easy Mode · filter by language or artist.
