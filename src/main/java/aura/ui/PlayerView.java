@@ -134,33 +134,15 @@ public class PlayerView extends StackPane {
     private final ComboBox<String> sleepBox = new ComboBox<>();
     private final Label sleepLabel = new Label("");
 
-    // Phase 4: Focus Session (study/break timer with a gentle volume fade).
-    private final ComboBox<String> focusStudyBox = new ComboBox<>();
-    private final ComboBox<String> focusBreakBox = new ComboBox<>();
-    private final Button focusButton = new Button("Start Focus");
-    private final Label focusLabel = new Label("");
-    private aura.service.FocusSession focusSession;
-    private double focusBaseVolume = -1;
-    private boolean focusApplyingVolume;
-    private long focusLastTickNanos;
-    private final javafx.animation.AnimationTimer focusTimer = new javafx.animation.AnimationTimer() {
-        @Override public void handle(long now) {
-            if (focusSession == null || !focusSession.isRunning()) { stopFocus(); return; }
-            long deltaMs = (now - focusLastTickNanos) / 1_000_000L;
-            focusLastTickNanos = now;
-            if (deltaMs <= 0) return;
-            focusSession.tick(deltaMs);
-            focusApplyingVolume = true;
-            try {
-                service.setVolume(Math.max(0, Math.min(1, focusBaseVolume * focusSession.volumeScale())));
-            } finally {
-                focusApplyingVolume = false;
-            }
-            boolean onBreak = focusSession.phase() == aura.service.FocusSession.Phase.BREAK;
-            focusLabel.setText((onBreak ? "☕ Break " : "Study ") + aura.service.FocusSession.format(focusSession.remainingMs())
-                    + (focusSession.completedCycles() > 0 ? " · cycle " + focusSession.completedCycles() : ""));
-        }
-    };
+    // Companion Edition (Item 1): Moment Pins — 📌 marks on the seek bar.
+    // The focus session moved to aura.service.FocusTimer (shared with the
+    // Companion page and the always-on-top Dock — one timer, never two).
+    private aura.store.MomentPinsStore momentPins;
+    private final Pane pinDots = new Pane();
+    private final List<Double> pinFracs = new ArrayList<>();
+    private final Button pinButton = new Button("📌 Pin");
+    private final Label pinFlash = new Label("");
+    private boolean pinFlashing;
 
     // Phase 4: Song Fingerprint — renders a poster from the recorded spectrum.
     private final Button fingerprintButton = new Button("✦ Fingerprint Poster");
@@ -298,9 +280,17 @@ public class PlayerView extends StackPane {
         elapsedLabel.setTextFill(Color.web("#e2e8f0"));
         durationLabel.setFont(Font.font("Segoe UI", FontWeight.SEMI_BOLD, 13));
         durationLabel.setTextFill(Color.web("#e2e8f0"));
-        HBox progressRow = new HBox(10, elapsedLabel, seekSlider, durationLabel);
+        // Moment Pins overlay: amber dots on the timeline. Visual only —
+        // clicking a pin to jump happens on the Companion page.
+        pinDots.setMouseTransparent(true);
+        StackPane seekHolder = new StackPane(seekSlider, pinDots);
+        seekHolder.setMaxWidth(Double.MAX_VALUE);
+        seekHolder.setMinWidth(0);
+        HBox progressRow = new HBox(10, elapsedLabel, seekHolder, durationLabel, pinButton, pinFlash);
         progressRow.setAlignment(Pos.CENTER);
-        HBox.setHgrow(seekSlider, Priority.ALWAYS);
+        HBox.setHgrow(seekHolder, Priority.ALWAYS);
+        pinDots.widthProperty().addListener((obs, o, n) -> positionPinDots());
+        pinDots.heightProperty().addListener((obs, o, n) -> positionPinDots());
 
         styleSecondaryButton(prevButton);
         styleSecondaryButton(stopButton);
@@ -354,24 +344,14 @@ public class PlayerView extends StackPane {
                 smallCaption("Sleep"), sleepBox, sleepLabel);
         modesRow.setAlignment(Pos.CENTER);
 
-        // ---- Focus Session (Phase 4): study/break timer over the shared player ----
-        focusStudyBox.getItems().addAll("15 min", "20 min", "25 min", "30 min", "45 min", "50 min");
-        focusStudyBox.setValue("25 min");
-        focusBreakBox.getItems().addAll("3 min", "5 min", "10 min", "15 min");
-        focusBreakBox.setValue("5 min");
-        focusStudyBox.setStyle(comboStyle);
-        focusBreakBox.setStyle(comboStyle);
-        lightCombo(focusStudyBox);
-        lightCombo(focusBreakBox);
-        focusStudyBox.setPrefWidth(88);
-        focusBreakBox.setPrefWidth(84);
-        styleSecondaryButton(focusButton);
-        focusButton.setOnAction(e -> toggleFocus());
-        focusLabel.setFont(Font.font("Segoe UI", FontWeight.BOLD, 13));
-        focusLabel.setTextFill(Color.web("#a5b4fc"));
-        HBox focusRow = new HBox(10, smallCaption("Focus"), focusStudyBox,
-                smallCaption("Break"), focusBreakBox, focusButton, focusLabel);
-        focusRow.setAlignment(Pos.CENTER);
+        // ---- Moment Pins (Companion Edition): 📌 marks a moment on the seek bar ----
+        styleSecondaryButton(pinButton);
+        pinButton.setMinWidth(78);
+        pinButton.setOnAction(e -> pinMoment());
+        pinFlash.setFont(Font.font("Segoe UI", FontWeight.SEMI_BOLD, 12));
+        pinFlash.setTextFill(Color.web("#6ee7b7"));
+        pinFlash.setVisible(false);
+        pinFlash.setManaged(false);
 
         // ---- Song Fingerprint (Phase 4): poster from the recorded spectrum ----
         styleSecondaryButton(fingerprintButton);
@@ -408,7 +388,7 @@ public class PlayerView extends StackPane {
 
         VBox card = new VBox(9, artworkStack, titleLabel, artistLabel, albumLabel,
                 statusRow, themeCaption, journeyLabel, visualizerBox, progressRow, controlsRow,
-                volumeRow, modesRow, focusRow, fingerprintRow, messageLabel, hint);
+                volumeRow, modesRow, fingerprintRow, messageLabel, hint);
         playerCard = card;
         card.setAlignment(Pos.CENTER);
         card.setMaxWidth(660);
@@ -485,16 +465,6 @@ public class PlayerView extends StackPane {
         service.currentSongProperty().addListener((obs, o, n) -> syncFingerprint.run());
         syncFingerprint.run();
 
-        // Focus Session owns the volume while it runs; a manual change re-bases it
-        // so the user's new level becomes the session's reference volume.
-        service.volumeProperty().addListener((obs, o, n) -> {
-            if (focusApplyingVolume || focusSession == null || !focusSession.isRunning() || focusBaseVolume < 0) {
-                return;
-            }
-            double scale = focusSession.volumeScale();
-            focusBaseVolume = scale > 0.001 ? n.doubleValue() / scale : n.doubleValue();
-        });
-
         // Displayed track: service wins when it has a current song; queue selection previews otherwise.
         service.currentSongProperty().addListener((obs, o, n) -> {
             if (n != null) {
@@ -514,6 +484,10 @@ public class PlayerView extends StackPane {
             durationLabel.setText(formatTime(n));
             seekSlider.setMax(n == null || n.equals(Duration.UNKNOWN) ? 1 : Math.max(1, n.toSeconds()));
         });
+        // Moment Pins: amber dots follow the playing song and its real duration.
+        service.currentSongProperty().addListener((obs, o, n) -> refreshPins());
+        service.durationProperty().addListener((obs, o, n) -> refreshPins());
+        refreshPins();
         service.currentTimeProperty().addListener((obs, o, n) -> {
             elapsedLabel.setText(formatTime(n));
             // Slider follows real playback, but never fights the user's drag.
@@ -846,43 +820,86 @@ public class PlayerView extends StackPane {
         }
     }
 
-    // ---------------------------------------------------------- Focus Session
+    // ----------------------------------------------------------- Moment Pins
 
-    /** Start (or stop) the Focus Session — study block, break block, repeat. */
-    private void toggleFocus() {
-        if (focusSession != null && focusSession.isRunning()) {
-            stopFocus();
-            return;
-        }
-        focusSession = new aura.service.FocusSession(
-                parseMinutes(focusStudyBox.getValue(), 25), parseMinutes(focusBreakBox.getValue(), 5));
-        focusSession.start();
-        focusBaseVolume = service.getVolume();
-        focusLastTickNanos = System.nanoTime();
-        startMoodMatchedMusic();
-        focusButton.setText("Stop Focus");
-        focusLabel.setText("Study " + aura.service.FocusSession.format(focusSession.remainingMs()));
-        focusTimer.start();
+    /** Injected by the app; the seek-bar dots refresh whenever pins change. */
+    public void setMomentPins(aura.store.MomentPinsStore store) {
+        this.momentPins = store;
+        refreshPins();
     }
 
-    /** End the session: timer stops, the user's original volume is restored. */
-    private void stopFocus() {
-        focusTimer.stop();
-        if (focusSession != null) {
-            focusSession.stop();
-            focusSession = null;
+    /**
+     * Rebuild the amber dots for the song that is actually playing. Called on
+     * page show, on song change, on duration change and after every pin.
+     */
+    public void refreshPins() {
+        if (pinDots == null) return;
+        pinDots.getChildren().clear();
+        pinFracs.clear();
+        Song current = service.getCurrentSong();
+        double max = seekSlider.getMax();
+        if (momentPins == null || current == null || current.getId() == null || max <= 0) {
+            positionPinDots();
+            return;
         }
-        if (focusBaseVolume >= 0) {
-            focusApplyingVolume = true;
-            try {
-                service.setVolume(focusBaseVolume);
-            } finally {
-                focusApplyingVolume = false;
-            }
-            focusBaseVolume = -1;
+        for (aura.store.MomentPinsStore.Pin p : momentPins.forSong(current.getId())) {
+            pinFracs.add(Math.max(0, Math.min(1, p.seconds() / max)));
+            Circle dot = new Circle(4.5, Color.web("#fbbf24"));
+            dot.setStroke(Color.web("#0b1026"));
+            dot.setStrokeWidth(1.2);
+            pinDots.getChildren().add(dot);
         }
-        focusButton.setText("Start Focus");
-        focusLabel.setText("");
+        positionPinDots();
+    }
+
+    /** Place the dots along the timeline (6px inset keeps them fully visible). */
+    private void positionPinDots() {
+        double w = pinDots.getWidth();
+        double h = pinDots.getHeight();
+        for (int i = 0; i < pinDots.getChildren().size() && i < pinFracs.size(); i++) {
+            javafx.scene.Node n = pinDots.getChildren().get(i);
+            n.setLayoutX(6 + pinFracs.get(i) * Math.max(0, w - 12));
+            n.setLayoutY(h / 2);
+        }
+    }
+
+    /**
+     * 📌 Pin the current position of the playing song. With nothing playing
+     * the user gets a friendly hint — never a silent no-op.
+     */
+    private void pinMoment() {
+        Song s = service.getCurrentSong();
+        if (s == null || s.getId() == null) {
+            flashPin("Play a song first, then pin its moment.", "#fbbf24");
+            return;
+        }
+        if (momentPins == null) return;
+        Duration cur = service.currentTimeProperty().get();
+        double sec = cur == null ? 0 : Math.max(0, cur.toSeconds());
+        momentPins.pin(s.getId(), s.getTitle(), sec, "Pinned at " + formatTime(Duration.seconds(sec)));
+        Thread save = new Thread(() -> momentPins.save(), "aura-pins-save");
+        save.setDaemon(true);
+        save.start();
+        refreshPins();
+        flashPin("✓ Pinned " + formatTime(Duration.seconds(sec)), "#6ee7b7");
+    }
+
+    /** Small transient status next to the pin button (never a modal popup). */
+    private void flashPin(String text, String color) {
+        pinFlash.setTextFill(Color.web(color));
+        pinFlash.setText(text);
+        pinFlash.setVisible(true);
+        pinFlash.setManaged(true);
+        if (pinFlashing) return;
+        pinFlashing = true;
+        javafx.animation.PauseTransition hide =
+                new javafx.animation.PauseTransition(javafx.util.Duration.millis(2600));
+        hide.setOnFinished(e -> {
+            pinFlashing = false;
+            pinFlash.setVisible(false);
+            pinFlash.setManaged(false);
+        });
+        hide.play();
     }
 
     /**
@@ -891,7 +908,7 @@ public class PlayerView extends StackPane {
      * that match the active theme's mood (falling back to the whole queue when
      * nothing matches).
      */
-    private void startMoodMatchedMusic() {
+    public void startMoodMatchedMusic() {
         PlaybackState s = service.getState();
         if (s == PlaybackState.PAUSED) {
             service.resume();
@@ -914,16 +931,6 @@ public class PlayerView extends StackPane {
         }
         if (match.isEmpty()) match = queue;
         service.playQueue(match, 0);
-    }
-
-    private static int parseMinutes(String text, int fallback) {
-        if (text == null) return fallback;
-        String digits = text.replaceAll("[^0-9]", "");
-        try {
-            return digits.isEmpty() ? fallback : Integer.parseInt(digits);
-        } catch (NumberFormatException e) {
-            return fallback;
-        }
     }
 
     // ------------------------------------------------------- Song Fingerprint
@@ -1231,7 +1238,6 @@ public class PlayerView extends StackPane {
 
     /** Remove service/theme listeners. Call when this view leaves the scene graph for good. */
     public void dispose() {
-        stopFocus(); // the study/break timer never outlives the window
         themeController.detach();
     }
 

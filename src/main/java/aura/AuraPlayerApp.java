@@ -57,6 +57,8 @@ import aura.theme.ThemeService;
 import aura.ui.PlayerView;
 import aura.ui.MoodJourneyView;
 import aura.ui.HomeView;
+import aura.ui.CompanionDock;
+import aura.ui.CompanionView;
 import aura.activity.PlayDoView;
 
 /**
@@ -78,6 +80,8 @@ public class AuraPlayerApp extends Application {
     private aura.store.DailyChallenge dailyChallenge;
     private aura.store.MoodGarden moodGarden;
     private javafx.animation.AnimationTimer gardenTicker;
+    private aura.service.FocusTimer focusTimer;
+    private aura.ui.CompanionDock companionDock;
 
     @Override
     public void start(Stage stage) throws Exception {
@@ -132,12 +136,21 @@ public class AuraPlayerApp extends Application {
         playerView.setLibraryService(libraryService);
         playerView.setNotesStore(notesStore);
 
+        // Companion Edition (Item 1): companion stores + the ONE focus timer
+        // shared by the player, the Companion page and the always-on-top Dock.
+        aura.store.QuickNotesStore quickNotesStore = new aura.store.QuickNotesStore(Path.of("data"));
+        aura.store.TasksStore tasksStore = new aura.store.TasksStore(Path.of("data"));
+        aura.store.MomentPinsStore momentPinsStore = new aura.store.MomentPinsStore(Path.of("data"));
+        playerView.setMomentPins(momentPinsStore);
+        focusTimer = new aura.service.FocusTimer(playbackService, playerView::startMoodMatchedMusic);
+
         // 4) Pages: Home, Player, Mood Journey, My Library (one shared PlaybackService)
         Runnable[] showPlayer = { () -> { } };
         Runnable[] showHome = { () -> { } };
         Runnable[] showJourney = { () -> { } };
         Runnable[] showLibrary = { () -> { } };
         Runnable[] showGallery = { () -> { } };
+        Runnable[] showCompanion = { () -> { } };
         LibraryView libraryView = new LibraryView(libraryService, historyService, playbackService, () -> showPlayer[0].run());
         MoodJourneyView journeyView = new MoodJourneyView(queue, playbackService, playerView, () -> showPlayer[0].run());
         playDoView = new PlayDoView(playbackService, themeController);
@@ -187,6 +200,11 @@ public class AuraPlayerApp extends Application {
         homeView.setLibraryService(libraryService);
         homeView.setStats(listeningStats);
         aura.ui.ListeningView listeningView = new aura.ui.ListeningView(queue, listeningStats, dailyChallenge);
+        // Companion Edition (Item 1): the always-on-top Dock + the Companion page.
+        companionDock = new CompanionDock(stage, playbackService, focusTimer,
+                quickNotesStore, tasksStore, () -> showCompanion[0].run());
+        CompanionView companionView = new CompanionView(playbackService, focusTimer,
+                quickNotesStore, tasksStore, momentPinsStore, queue, companionDock);
         playbackService.stateProperty().addListener((obs, o, n) -> {
             if (n == PlaybackState.PLAYING) {
                 Platform.runLater(libraryView::refresh);
@@ -221,7 +239,8 @@ public class AuraPlayerApp extends Application {
 
         javafx.scene.layout.StackPane pages = new javafx.scene.layout.StackPane(
                 wrapScroll(homeView), playerView, journeyView, wrapScrollCentered(playDoView),
-                libraryView, wrapScroll(galleryView), wrapScroll(listeningView));
+                libraryView, wrapScroll(galleryView), wrapScroll(listeningView),
+                wrapScrollCentered(companionView));
         // The pages area must fit the scene exactly: without this, a page's
         // wide content (long labels, the activity button row) inflates the
         // StackPane's minimum size, BorderPane then honours that minimum, and
@@ -241,7 +260,8 @@ public class AuraPlayerApp extends Application {
         Button libraryBtn = new Button("My Library");
         Button galleryBtn = new Button("My Artwork");
         Button listeningBtn = new Button("My Listening");
-        Button[] navButtons = { homeBtn, playerBtn, journeyBtn, playDoBtn, libraryBtn, galleryBtn, listeningBtn };
+        Button companionBtn = new Button("Companion");
+        Button[] navButtons = { homeBtn, playerBtn, journeyBtn, playDoBtn, libraryBtn, galleryBtn, listeningBtn, companionBtn };
         java.util.function.IntConsumer showPage = idx -> {
             for (int i = 0; i < pages.getChildren().size(); i++) {
                 pages.getChildren().get(i).setVisible(i == idx);
@@ -253,9 +273,11 @@ public class AuraPlayerApp extends Application {
                         + "-fx-text-fill: " + (active ? "#0b1026" : "#e2e8f0") + "; -fx-cursor: hand;");
             }
             if (idx == 0) homeView.refreshStretch();
+            if (idx == 1) playerView.refreshPins();
             if (idx == 4) libraryView.refresh();
             if (idx == 5) galleryView.refresh();
             if (idx == 6) listeningView.refresh();
+            if (idx == 7) companionView.refresh();
             // Leaving Play & Do must stop its AnimationTimers (breathing, pace dot).
             if (idx != 3) playDoView.stopActivities();
         };
@@ -264,6 +286,7 @@ public class AuraPlayerApp extends Application {
         showJourney[0] = () -> showPage.accept(2);
         showLibrary[0] = () -> showPage.accept(4);
         showGallery[0] = () -> showPage.accept(5);
+        showCompanion[0] = () -> showPage.accept(7);
         homeBtn.setOnAction(e -> showPage.accept(0));
         playerBtn.setOnAction(e -> showPage.accept(1));
         journeyBtn.setOnAction(e -> showPage.accept(2));
@@ -271,8 +294,9 @@ public class AuraPlayerApp extends Application {
         libraryBtn.setOnAction(e -> showPage.accept(4));
         galleryBtn.setOnAction(e -> showPage.accept(5));
         listeningBtn.setOnAction(e -> showPage.accept(6));
-        // Optional demo launch: --page=home|player|journey|playdo|library (default home,
-        // or player when --play-first is used). Harmless in normal use.
+        companionBtn.setOnAction(e -> showPage.accept(7));
+        // Optional demo launch: --page=home|player|journey|playdo|library|companion
+        // (default home, or player when --play-first is used). Harmless in normal use.
         int startPage = 0;
         for (String p : params) {
             if (p.startsWith("--page=")) {
@@ -283,6 +307,7 @@ public class AuraPlayerApp extends Application {
                     case "library" -> 4;
                     case "gallery", "artwork" -> 5;
                     case "listening", "stats" -> 6;
+                    case "companion", "notes", "tasks" -> 7;
                     default -> 0;
                 };
             }
@@ -323,7 +348,7 @@ public class AuraPlayerApp extends Application {
         Label logoSub = new Label("Your Personal Soundspace");
         logoSub.setFont(Font.font("Segoe UI", 11));
         logoSub.setTextFill(Color.web("#94a3b8"));
-        VBox sidebar = new VBox(10, logo, logoSub, homeBtn, playerBtn, journeyBtn, playDoBtn, libraryBtn, galleryBtn, listeningBtn);
+        VBox sidebar = new VBox(10, logo, logoSub, homeBtn, playerBtn, journeyBtn, playDoBtn, libraryBtn, galleryBtn, listeningBtn, companionBtn);
         sidebar.setPrefWidth(190);
         sidebar.setPadding(new Insets(20, 16, 16, 16));
         sidebar.setStyle("-fx-background-color: rgba(255,255,255,0.04);"
@@ -448,6 +473,11 @@ public class AuraPlayerApp extends Application {
 
         stage.show();
         fitWindowToScreen(stage);
+        // Optional demo launch: --dock opens the always-on-top Companion Dock
+        // (screenshots/demo script; harmless in normal use).
+        for (String p : params) {
+            if (p.equals("--dock")) companionDock.show();
+        }
         // Startup geometry log (helps diagnose display/DPI issues).
         System.out.println("AURA window " + (int) stage.getWidth() + "x" + (int) stage.getHeight()
                 + " at " + (int) stage.getX() + "," + (int) stage.getY()
@@ -572,6 +602,8 @@ public class AuraPlayerApp extends Application {
     @Override
     public void stop() {
         if (gardenTicker != null) gardenTicker.stop(); // no timer outlives the window
+        if (focusTimer != null) focusTimer.dispose(); // stops the focus ticker while the service still lives
+        if (companionDock != null) companionDock.dispose(); // the dock never outlives the window
         if (playDoView != null) playDoView.stopActivities(); // no AnimationTimer outlives the window
         if (playbackService != null) playbackService.dispose(); // final state change flushes listening time
         if (playerView != null) playerView.dispose();

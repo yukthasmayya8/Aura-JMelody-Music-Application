@@ -84,7 +84,8 @@ Old → new mapping: `0 Home→0`, `1 Player→1`, `2 Journey→Relax`, `3 Play&
 
 | File | Change |
 | --- | --- |
-| `data/notes.json`, `data/tasks.json`, `data/pins.json` | **new** — companion notes/tasks/moment pins |
+| `data/notes.json` (Phase 1 song notes) | **unchanged** — flat map format kept as-is |
+| `data/quicknotes.json`, `data/tasks.json`, `data/pins.json` | **new** — companion quick notes / tasks / moment pins (Item 1) |
 | `data/settings.json` | **new** — theme, modes, font scale, reduce-motion, phone preview, dock position/size |
 | `data/library.json` (favourites/history/playlists) | `Song` gains optional `language`, `occasion` — absent in old JSON → default `null`, old files load unchanged |
 | `data/stats.json`, `challenge`, sketches | unchanged schema |
