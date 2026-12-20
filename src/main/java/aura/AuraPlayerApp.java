@@ -59,7 +59,6 @@ import aura.ui.MoodJourneyView;
 import aura.ui.HomeView;
 import aura.ui.CompanionDock;
 import aura.ui.CompanionView;
-import aura.activity.PlayDoView;
 
 /**
  * AURA desktop entry point. Creates the single shared {@link PlaybackService} and
@@ -71,7 +70,12 @@ import aura.activity.PlayDoView;
 public class AuraPlayerApp extends Application {
 
     private PlaybackService playbackService;
-    private PlayDoView playDoView;
+    private aura.activity.StudioView studioView;
+    private aura.activity.UnwindView unwindView;
+    private aura.ui.RelaxView relaxView;
+    private aura.ui.CreateView createView;
+    private aura.ui.RelaxOverlay relaxOverlay;
+    private aura.service.BreathingTimer breathingTimer;
     private PlayerView playerView;
     private ThemeService.ThemeController themeController;
     private aura.activity.GalleryStore galleryStore;
@@ -144,19 +148,29 @@ public class AuraPlayerApp extends Application {
         playerView.setMomentPins(momentPinsStore);
         focusTimer = new aura.service.FocusTimer(playbackService, playerView::startMoodMatchedMusic);
 
-        // 4) Pages: Home, Player, Mood Journey, My Library (one shared PlaybackService)
+        // 4) Pages (one shared PlaybackService): Home, Player, Library, Relax,
+        //    Create, Companion, Insights — the Companion Edition navigation
+        //    (Play & Do dissolved: studio → Create, games → Relax › Unwind).
         Runnable[] showPlayer = { () -> { } };
         Runnable[] showHome = { () -> { } };
         Runnable[] showJourney = { () -> { } };
         Runnable[] showLibrary = { () -> { } };
         Runnable[] showGallery = { () -> { } };
         Runnable[] showCompanion = { () -> { } };
+        Runnable[] openRelaxMode = { () -> { } };
         LibraryView libraryView = new LibraryView(libraryService, historyService, playbackService, () -> showPlayer[0].run());
         MoodJourneyView journeyView = new MoodJourneyView(queue, playbackService, playerView, () -> showPlayer[0].run());
-        playDoView = new PlayDoView(playbackService, themeController);
-        playDoView.setGalleryStore(galleryStore);
-        playDoView.setChallenge(dailyChallenge);
-        playDoView.setGarden(moodGarden);
+        breathingTimer = new aura.service.BreathingTimer(playbackService, focusTimer);
+        galleryView = new aura.ui.GalleryView(galleryStore);
+        studioView = new aura.activity.StudioView(playbackService, themeController);
+        studioView.setGalleryStore(galleryStore);
+        studioView.setChallenge(dailyChallenge);
+        studioView.setOnArtworkSaved(galleryView::refresh);
+        unwindView = new aura.activity.UnwindView(playbackService, themeController);
+        unwindView.setGarden(moodGarden);
+        relaxView = new aura.ui.RelaxView(playbackService, breathingTimer, journeyView, unwindView,
+                () -> openRelaxMode[0].run());
+        createView = new aura.ui.CreateView(studioView, galleryView);
 
         // ---- Mood Garden (Phase 5): plants grow with REAL listening time ----
         // One ticker owns growth (not the garden page), so plants grow no
@@ -193,8 +207,6 @@ public class AuraPlayerApp extends Application {
             }
         };
         gardenTicker.start();
-        galleryView = new aura.ui.GalleryView(galleryStore);
-        playDoView.setOnArtworkSaved(galleryView::refresh);
         HomeView homeView = new HomeView(queue, playbackService, playerView,
                 () -> showPlayer[0].run(), () -> showJourney[0].run(), () -> showLibrary[0].run());
         homeView.setLibraryService(libraryService);
@@ -238,9 +250,9 @@ public class AuraPlayerApp extends Application {
         });
 
         javafx.scene.layout.StackPane pages = new javafx.scene.layout.StackPane(
-                wrapScroll(homeView), playerView, journeyView, wrapScrollCentered(playDoView),
-                libraryView, wrapScroll(galleryView), wrapScroll(listeningView),
-                wrapScrollCentered(companionView));
+                wrapScroll(homeView), playerView, libraryView, wrapScrollCentered(relaxView),
+                wrapScrollCentered(createView), wrapScrollCentered(companionView),
+                wrapScroll(listeningView));
         // The pages area must fit the scene exactly: without this, a page's
         // wide content (long labels, the activity button row) inflates the
         // StackPane's minimum size, BorderPane then honours that minimum, and
@@ -255,13 +267,12 @@ public class AuraPlayerApp extends Application {
         }
         Button homeBtn = new Button("Home");
         Button playerBtn = new Button("Player");
-        Button journeyBtn = new Button("Mood Journey");
-        Button playDoBtn = new Button("Play & Do");
         Button libraryBtn = new Button("My Library");
-        Button galleryBtn = new Button("My Artwork");
-        Button listeningBtn = new Button("My Listening");
+        Button relaxBtn = new Button("Relax");
+        Button createBtn = new Button("Create");
         Button companionBtn = new Button("Companion");
-        Button[] navButtons = { homeBtn, playerBtn, journeyBtn, playDoBtn, libraryBtn, galleryBtn, listeningBtn, companionBtn };
+        Button insightsBtn = new Button("Insights");
+        Button[] navButtons = { homeBtn, playerBtn, libraryBtn, relaxBtn, createBtn, companionBtn, insightsBtn };
         java.util.function.IntConsumer showPage = idx -> {
             for (int i = 0; i < pages.getChildren().size(); i++) {
                 pages.getChildren().get(i).setVisible(i == idx);
@@ -274,40 +285,47 @@ public class AuraPlayerApp extends Application {
             }
             if (idx == 0) homeView.refreshStretch();
             if (idx == 1) playerView.refreshPins();
-            if (idx == 4) libraryView.refresh();
-            if (idx == 5) galleryView.refresh();
+            if (idx == 2) libraryView.refresh();
+            if (idx == 3) relaxView.refresh();
+            if (idx == 4) createView.refresh();
+            if (idx == 5) companionView.refresh();
             if (idx == 6) listeningView.refresh();
-            if (idx == 7) companionView.refresh();
-            // Leaving Play & Do must stop its AnimationTimers (breathing, pace dot).
-            if (idx != 3) playDoView.stopActivities();
+            // Leaving a page must stop its AnimationTimers (breathing, stress pond,
+            // games, Draw Along pace dot) — no timer outlives the page.
+            if (idx != 3) relaxView.stopTransient();
+            if (idx != 4) createView.stopTimers();
         };
         showHome[0] = () -> showPage.accept(0);
         showPlayer[0] = () -> showPage.accept(1);
-        showJourney[0] = () -> showPage.accept(2);
-        showLibrary[0] = () -> showPage.accept(4);
-        showGallery[0] = () -> showPage.accept(5);
-        showCompanion[0] = () -> showPage.accept(7);
+        showJourney[0] = () -> {
+            showPage.accept(3);
+            relaxView.showSection("journey");
+        };
+        showLibrary[0] = () -> showPage.accept(2);
+        showGallery[0] = () -> {
+            showPage.accept(4);
+            createView.showSection("artwork");
+        };
+        showCompanion[0] = () -> showPage.accept(5);
         homeBtn.setOnAction(e -> showPage.accept(0));
         playerBtn.setOnAction(e -> showPage.accept(1));
-        journeyBtn.setOnAction(e -> showPage.accept(2));
-        playDoBtn.setOnAction(e -> showPage.accept(3));
-        libraryBtn.setOnAction(e -> showPage.accept(4));
-        galleryBtn.setOnAction(e -> showPage.accept(5));
-        listeningBtn.setOnAction(e -> showPage.accept(6));
-        companionBtn.setOnAction(e -> showPage.accept(7));
-        // Optional demo launch: --page=home|player|journey|playdo|library|companion
+        libraryBtn.setOnAction(e -> showPage.accept(2));
+        relaxBtn.setOnAction(e -> showPage.accept(3));
+        createBtn.setOnAction(e -> showPage.accept(4));
+        companionBtn.setOnAction(e -> showPage.accept(5));
+        insightsBtn.setOnAction(e -> showPage.accept(6));
+        // Optional demo launch: --page=home|player|library|relax|create|companion|insights
         // (default home, or player when --play-first is used). Harmless in normal use.
         int startPage = 0;
         for (String p : params) {
             if (p.startsWith("--page=")) {
                 startPage = switch (p.substring("--page=".length()).toLowerCase(java.util.Locale.ROOT)) {
                     case "player" -> 1;
-                    case "journey" -> 2;
-                    case "playdo", "play-do", "do" -> 3;
-                    case "library" -> 4;
-                    case "gallery", "artwork" -> 5;
-                    case "listening", "stats" -> 6;
-                    case "companion", "notes", "tasks" -> 7;
+                    case "library" -> 2;
+                    case "relax", "journey", "breathe", "wind", "stress", "unwind" -> 3;
+                    case "create", "playdo", "play-do", "do", "studio", "artwork", "drawalong", "gallery" -> 4;
+                    case "companion", "notes", "tasks" -> 5;
+                    case "listening", "stats", "insights" -> 6;
                     default -> 0;
                 };
             }
@@ -317,27 +335,63 @@ public class AuraPlayerApp extends Application {
         }
         final int initialPage = startPage;
         showPage.accept(initialPage);
-        // Optional demo launch: --activity=along opens Draw Along on the Play & Do
-        // page (used for screenshots/the demo script; harmless in normal use).
+        // Optional demo launch: --section=<key> opens one Relax/Create section
+        // (journey|breathe|wind|stress|unwind / sketch|along|artwork) — used for
+        // screenshots and the demo script; harmless in normal use.
         for (String p : params) {
-            if (p.equals("--activity=along")) {
-                showPage.accept(3);
-                playDoView.openDrawAlong();
+            if (p.startsWith("--section=")) {
+                String key = p.substring("--section=".length()).toLowerCase(java.util.Locale.ROOT);
+                switch (key) {
+                    case "journey", "breathe", "wind", "stress", "unwind" -> {
+                        showPage.accept(3);
+                        relaxView.showSection(key);
+                    }
+                    case "sketch", "along", "artwork" -> {
+                        showPage.accept(4);
+                        createView.showSection(key);
+                    }
+                    default -> { }
+                }
             }
         }
-        // Optional demo launch: --game=beat|ripple|garden opens a Phase 5 game
-        // on Play & Do (screenshots/demo script; harmless in normal use).
+        // Old alias: --page=gallery meant My Artwork (now Create › artwork).
+        for (String p : params) {
+            if (p.equals("--page=gallery")) createView.showSection("artwork");
+        }
+        // Optional demo launch: --relaxmode opens the near-black Relax mode.
+        // The overlay is created later in this method, so remember the request
+        // and honour it right after relaxOverlay exists.
+        boolean[] relaxModeRequested = { false };
+        for (String p : params) {
+            if (p.equals("--relaxmode")) {
+                showPage.accept(3);
+                relaxView.showSection("breathe");
+                relaxModeRequested[0] = true;
+            }
+        }
+        // Optional demo launch: --activity=along opens Draw Along on Create
+        // (used for screenshots/the demo script; harmless in normal use).
+        for (String p : params) {
+            if (p.equals("--activity=along")) {
+                showPage.accept(4);
+                createView.showSection("along");
+            }
+        }
+        // Optional demo launch: --game=beat|ripple|garden|memory opens a game
+        // on Relax › Unwind (screenshots/demo script; harmless in normal use).
         for (String p : params) {
             if (p.startsWith("--game=")) {
                 showPage.accept(3);
-                playDoView.openGame(p.substring("--game=".length()));
+                relaxView.showSection("unwind");
+                unwindView.openGame(p.substring("--game=".length()));
             }
         }
-        // Optional demo launch: --journey-demo generates a real journey on the
-        // Mood Journey page so the step indicator is visible in screenshots.
+        // Optional demo launch: --journey-demo generates a real journey on
+        // Relax › Mood Journey so the step indicator is visible in screenshots.
         for (String p : params) {
             if (p.equals("--journey-demo")) {
-                showPage.accept(2);
+                showPage.accept(3);
+                relaxView.showSection("journey");
                 journeyView.generateJourney();
             }
         }
@@ -348,7 +402,7 @@ public class AuraPlayerApp extends Application {
         Label logoSub = new Label("Your Personal Soundspace");
         logoSub.setFont(Font.font("Segoe UI", 11));
         logoSub.setTextFill(Color.web("#94a3b8"));
-        VBox sidebar = new VBox(10, logo, logoSub, homeBtn, playerBtn, journeyBtn, playDoBtn, libraryBtn, galleryBtn, listeningBtn, companionBtn);
+        VBox sidebar = new VBox(10, logo, logoSub, homeBtn, playerBtn, libraryBtn, relaxBtn, createBtn, companionBtn, insightsBtn);
         sidebar.setPrefWidth(190);
         sidebar.setPadding(new Insets(20, 16, 16, 16));
         sidebar.setStyle("-fx-background-color: rgba(255,255,255,0.04);"
@@ -412,7 +466,15 @@ public class AuraPlayerApp extends Application {
         root.setBottom(new VBox(mini, footerBox));
         root.setStyle("-fx-background-color: #0b1026;");
 
-        Scene scene = new Scene(root, 1060, 740);
+        // ---- Near-black Relax mode: full-window overlay above everything ----
+        relaxOverlay = new aura.ui.RelaxOverlay(playbackService, breathingTimer);
+        openRelaxMode[0] = relaxOverlay::show;
+        javafx.scene.layout.StackPane appRoot = new javafx.scene.layout.StackPane(root, relaxOverlay);
+
+        Scene scene = new Scene(appRoot, 1060, 740);
+        // --relaxmode: the scene exists now, so the overlay can register its
+        // Esc filter and open (deferred from the flag loop above).
+        if (relaxModeRequested[0]) relaxOverlay.show();
 
         // ---- Keyboard shortcuts (documented in the README) ----
         // Space = play/pause (ignored while typing or when a button has focus),
@@ -448,17 +510,17 @@ public class AuraPlayerApp extends Application {
         scene.getAccelerators().put(new javafx.scene.input.KeyCodeCombination(javafx.scene.input.KeyCode.Z,
                 javafx.scene.input.KeyCombination.CONTROL_DOWN), () -> {
             if (scene.getFocusOwner() instanceof TextInputControl) return;
-            playDoView.undoSketch();
+            studioView.undoSketch();
         });
         scene.getAccelerators().put(new javafx.scene.input.KeyCodeCombination(javafx.scene.input.KeyCode.Y,
                 javafx.scene.input.KeyCombination.CONTROL_DOWN), () -> {
             if (scene.getFocusOwner() instanceof TextInputControl) return;
-            playDoView.redoSketch();
+            studioView.redoSketch();
         });
         scene.getAccelerators().put(new javafx.scene.input.KeyCodeCombination(javafx.scene.input.KeyCode.Z,
                 javafx.scene.input.KeyCombination.CONTROL_DOWN, javafx.scene.input.KeyCombination.SHIFT_DOWN), () -> {
             if (scene.getFocusOwner() instanceof TextInputControl) return;
-            playDoView.redoSketch();
+            studioView.redoSketch();
         });
         stage.setScene(scene);
         stage.setTitle("AURA — Your Personal Soundspace");
@@ -602,9 +664,12 @@ public class AuraPlayerApp extends Application {
     @Override
     public void stop() {
         if (gardenTicker != null) gardenTicker.stop(); // no timer outlives the window
+        if (relaxOverlay != null) relaxOverlay.dispose(); // stops auto-hide, leaves near-black mode
+        if (relaxView != null) relaxView.stopTransient(); // breathing restores the volume, games stop
+        if (createView != null) createView.stopTimers(); // Draw Along pace dot stops
+        if (breathingTimer != null) breathingTimer.dispose();
         if (focusTimer != null) focusTimer.dispose(); // stops the focus ticker while the service still lives
         if (companionDock != null) companionDock.dispose(); // the dock never outlives the window
-        if (playDoView != null) playDoView.stopActivities(); // no AnimationTimer outlives the window
         if (playbackService != null) playbackService.dispose(); // final state change flushes listening time
         if (playerView != null) playerView.dispose();
         if (listeningStats != null) listeningStats.save(); // My Listening persists on exit

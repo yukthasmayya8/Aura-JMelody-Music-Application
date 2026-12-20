@@ -80,6 +80,57 @@ Old → new mapping: `0 Home→0`, `1 Player→1`, `2 Journey→Relax`, `3 Play&
 
 ---
 
+## STEP 2 — Item 2 record: Relax Mode + navigation restructure (2026-12-20)
+
+**Nav is now 7 buttons** (Settings arrives with Item 5): `0 Home · 1 Player ·
+2 My Library · 3 Relax · 4 Create · 5 Companion · 6 Insights`. Play & Do was
+dissolved: Sketch Studio + Draw Along + My Artwork → **Create**, the four
+music games → **Relax › Unwind**, the old breathing circle superseded by
+**Breathing Volume**, Song Quiz removed (per STEP 1 decisions).
+
+| Page / section | Contents |
+| --- | --- |
+| Relax › Mood Journey | `MoodJourneyView` embedded (generate/play a mood-to-mood queue) |
+| Relax › Breathe | Breathing Volume: 4-4 / box / 4-7-8; the shared volume swells with the phase (floor 55%); refuses to start while a focus session or wind-down owns the volume and says why |
+| Relax › Wind down | 15/30/45/60-min sleep timer on the ONE service; continues if you leave the page |
+| Relax › Stress Buster | bubble pond (`StressBusterGame`): taps pop, floats are never a fail state, clock waits for PLAYING |
+| Relax › Unwind | Memory Rhythm, Beat Catcher, Ripple Pond, Mood Garden + "✦ Match my mood" |
+| Relax mode | near-black full-window overlay, auto-hides chrome after 4 s stillness, Esc/exit leaves, breathing drives the circle |
+| Create › Sketch Studio | tools/palette/undo-redo/save PNG (moved unchanged) |
+| Create › Draw Along | trace guides, pace dot only moves while PLAYING |
+| Create › My Artwork | gallery of saved sketches |
+
+**Volume-writer invariant:** exactly one writer at a time — focus session,
+wind-down fade, or breathing; each refuses/stop-with-reason when another owns
+it. Manual volume changes re-base the breath ceiling (`FocusTimer` contract).
+
+**Timers stop on leave:** leaving Relax stops breathing (volume restored),
+the stress pond and the games; leaving Create stops the Draw Along pace dot;
+`stop()` on window close disposes overlay, breathing, focus and the dock.
+The wind-down deliberately keeps running — it belongs to the music.
+
+**Files:** new `service/BreathingPatterns`, `service/BreathingTimer`,
+`activity/StressBusterGame`, `activity/StudioView`, `activity/UnwindView`,
+`ui/RelaxView`, `ui/CreateView`, `ui/RelaxOverlay`; deleted
+`activity/PlayDoView`; `AuraPlayerApp` rewired (pages, nav, flags
+`--section=`, `--relaxmode`, `--page=relax|create` aliases).
+
+**Verification (2026-12-20):** `mvn clean test` → **190 / 190 green, BUILD
+SUCCESS** (18 new `RelaxTests`); 15 real-window screenshots pixel-verified
+(active-nav row, section chip start-x, near-black fraction):
+
+| Shot | Pixel check |
+| --- | --- |
+| home (7 buttons) | ✅ nav active 147–226 (Home) |
+| click Relax from home | ✅ active nav 330–376 (Relax) after real mouse click |
+| relax journey / breathe / wind / stress / unwind | ✅ nav 330–378 + chip start-x 281 / 441 / 549 / 685 / 833 |
+| `--game=beat` / `ripple` / `garden` | ✅ nav Relax; canvas cyan bars / rings / 263 green plant px |
+| `--relaxmode` | ✅ 92 % near-black with breathing chrome awake (auto-hide verified by first capture: 100 % black after 4 s) |
+| create sketch / along / artwork | ✅ nav active 392–438 (Create); palette greens, guide cyan |
+| launch logs | ✅ no application exceptions (only benign force-kill Maven errors) |
+
+---
+
 ## Data & JSON migration plan (no data loss)
 
 | File | Change |
@@ -106,9 +157,9 @@ Old → new mapping: `0 Home→0`, `1 Player→1`, `2 Journey→Relax`, `3 Play&
 | # | Commit | Contents |
 | --- | --- | --- |
 | 1 | ✅ `8e41e2b` | Kannada & Hindi famous-artist catalogue + README + screenshots + scroll fix |
-| 2 | this file | STEP 0 verification record + STEP 1 plan |
-| 3 | Item 1 | Companion Dock: notes/tasks stores, always-on-top dock, focus timer, Notes page, Moment Pins (+ tests) |
-| 4 | Item 2 | Relax Mode: near-black auto-hide UI, Breathing Volume (PlaybackService only), 4-4/box/4-7-8, wind-down fade, Stress Buster (+ tests) |
+| 2 | ✅ `c2aa80d` | this file — STEP 0 verification record + STEP 1 plan |
+| 3 | ✅ `28ddeaa` | Item 1 — Companion Dock: notes/tasks stores, always-on-top dock, focus timer, Notes page, Moment Pins (+ tests) |
+| 4 | ✅ this commit | Item 2 — Relax Mode: 7-button nav restructure, Relax/Create pages, Breathing Volume (4-4/box/4-7-8), wind-down, Stress Buster, near-black overlay, Unwind games (+ tests) |
 | 5 | Item 5 | Themes ×8, Easy/Kids/Travel, font scale, a11y, responsive + phone preview (+ tests) |
 | 6 | Item 3 | Mood check-in → Session presets, honest summaries, About disclaimer (+ tests) |
 | 7 | Item 4 | 6 ambient Canvas scenes, fullscreen Visual Mode, reduce-motion (+ tests) |
