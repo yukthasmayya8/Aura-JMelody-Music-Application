@@ -220,7 +220,8 @@ public class AuraPlayerApp extends Application {
         });
 
         javafx.scene.layout.StackPane pages = new javafx.scene.layout.StackPane(
-                wrapScroll(homeView), playerView, journeyView, playDoView, libraryView, galleryView, listeningView);
+                wrapScroll(homeView), playerView, journeyView, wrapScrollCentered(playDoView),
+                libraryView, wrapScroll(galleryView), wrapScroll(listeningView));
         // The pages area must fit the scene exactly: without this, a page's
         // wide content (long labels, the activity button row) inflates the
         // StackPane's minimum size, BorderPane then honours that minimum, and
@@ -510,11 +511,30 @@ public class AuraPlayerApp extends Application {
     /** Transparent scroll shell for pages that outgrow the window (Home + Stretch Me). */
     private static javafx.scene.control.ScrollPane wrapScroll(javafx.scene.Node content) {
         javafx.scene.control.ScrollPane scroller = new javafx.scene.control.ScrollPane(content);
+        // A ScrollPane's min size tracks its content, so a tall page (My Listening)
+        // would refuse to shrink inside the pages StackPane: the StackPane then
+        // centres the oversized pane and clips the page's heading off the top.
+        scroller.setMinWidth(0);
+        scroller.setMinHeight(0);
         scroller.setFitToWidth(true);
         scroller.setHbarPolicy(javafx.scene.control.ScrollPane.ScrollBarPolicy.NEVER);
         scroller.setVbarPolicy(javafx.scene.control.ScrollPane.ScrollBarPolicy.AS_NEEDED);
         scroller.setStyle("-fx-background-color: transparent; -fx-background: transparent; -fx-border-width: 0;");
         return scroller;
+    }
+
+    /**
+     * Same shell, but keeps a width-capped page centred. ScrollPane has no
+     * alignment API, so a StackPane inside it reproduces exactly what the
+     * outer StackPane used to do: stretch to the viewport, centre the
+     * page's capped 860px width, and scroll vertically only when needed.
+     */
+    private static javafx.scene.control.ScrollPane wrapScrollCentered(javafx.scene.Node content) {
+        javafx.scene.layout.StackPane centered = new javafx.scene.layout.StackPane(content);
+        centered.setAlignment(javafx.geometry.Pos.TOP_CENTER);
+        centered.setMinWidth(0);
+        centered.setMinHeight(0);
+        return wrapScroll(centered);
     }
 
     /**

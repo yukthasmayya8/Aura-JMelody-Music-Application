@@ -1246,6 +1246,12 @@ public class PlayerView extends StackPane {
  * Vocal/mood tags describe the sung track character for this demonstration:
  * happy upbeat vocals, focus mid-tempo vocals, calm gentle vocals, plus the
  * classical public-domain Gymnopedie (instrumental) as a calm bridge.
+ *
+ * The catalogue also carries vintage Hindi film classics (Geeta Dutt, Mohammed
+ * Rafi, Shamshad Begum, Kishore Kumar, Lata Mangeshkar — 1956 soundtracks from
+ * the VintageSense collection, CC BY-NC-ND 3.0) and Kannada haridasa krithis by
+ * the Bombay Sisters (Public Domain Mark 1.0), all served the same way as
+ * direct MP3s with their licence recorded on each Song.
  */
 public static final class DemoCatalog {
 
@@ -1298,7 +1304,37 @@ public static final class DemoCatalog {
                         .sourceFileName("Gymnopedie%20No%201.mp3")
                         .sourceUrl("https://incompetech.com/music/royalty-free/mp3-royaltyfree/Gymnopedie%20No%201.mp3")
                         .licenseAttribution("Music by Kevin MacLeod (incompetech.com), licensed under CC BY 3.0")
-                        .downloadPermitted(true).cacheStatus(CacheStatus.NOT_CACHED).build()
+                        .downloadPermitted(true).cacheStatus(CacheStatus.NOT_CACHED).build(),
+
+                // ---- Vintage Hindi film classics (VintageSense collection, CC BY-NC-ND 3.0) ----
+                track("vintage-hindi-08", "Aankhon Hi Aankhon Mein", "Geeta Dutt & Mohammed Rafi", "Hindi Film", "happy",
+                        "VintageSense-Vintage-Indian-Music-074",
+                        "07375-indian-music-vintagesense-1956-c-i-d1956-615-06ankhonhiankhonmein-geetaduttrafi-vintagesense-song-id-07375.mp3",
+                        "VintageSense Indian Vintage Music Collection — CC BY-NC-ND 3.0 via Internet Archive", "Happy", "Energetic"),
+                track("vintage-hindi-09", "Boojh Mera Kya Naam Re", "Shamshad Begum", "Hindi Film", "energetic",
+                        "VintageSense-Vintage-Indian-Music-074",
+                        "07371-indian-music-vintagesense-1956-c-i-d1956-215-02boojhmerakyanaamre-shamshad-vintagesense-song-id-07371.mp3",
+                        "VintageSense Indian Vintage Music Collection — CC BY-NC-ND 3.0 via Internet Archive", "Energetic", "Happy"),
+                track("vintage-hindi-10", "Aaraam Taaram", "Kishore Kumar", "Hindi Film", "happy",
+                        "VintageSense-Vintage-Indian-Music-074",
+                        "07323-indian-music-vintagesense-1956-awaaz1956-425-04aararamtaararam-kishore-vintagesense-song-id-07323.mp3",
+                        "VintageSense Indian Vintage Music Collection — CC BY-NC-ND 3.0 via Internet Archive", "Happy", "Energetic"),
+                track("vintage-hindi-11", "Terey Bin Soona Soona Laagey", "Lata Mangeshkar", "Hindi Film", "calm",
+                        "VintageSense-Vintage-Indian-Music-074",
+                        "07311-indian-music-vintagesense-1956-anuraag-1956-terey-bin-soona-soona-laagey-lata-vintagesense-song-id-07311.mp3",
+                        "VintageSense Indian Vintage Music Collection — CC BY-NC-ND 3.0 via Internet Archive", "Calm", "Focus"),
+
+                // ---- Kannada haridasa krithis by the Bombay Sisters (Public Domain Mark 1.0) ----
+                track("kannada-krithi-12", "Nodide Venkata Ninna", "Bombay Sisters", "Carnatic Devotional", "classical",
+                        "bs-krithis-of-jagannathadasa",
+                        "02%20Nodide%20Venkata%20Ninna%20-%20Navaroj%20-%20Jagannathadasa.mp3",
+                        "Bombay Sisters — Krithis of Jagannathadasa (Sangeetha Live Cassettes) — Public Domain Mark 1.0 via Internet Archive",
+                        "Classical", "Calm"),
+                track("kannada-krithi-13", "Namo Namo Venkatesa", "Bombay Sisters", "Carnatic Devotional", "classical",
+                        "bs-krithis-of-jagannathadasa",
+                        "05%20Namo%20Namo%20Venkatesa%20-%20Nadanamakriya%20-%20Jagannathadasa.mp3",
+                        "Bombay Sisters — Krithis of Jagannathadasa (Sangeetha Live Cassettes) — Public Domain Mark 1.0 via Internet Archive",
+                        "Classical")
         );
     }
 }

@@ -184,7 +184,7 @@ class SongAndDemoTest {
 
     @Test void openLicensedCatalogueIsCompleteAndDownloadable() {
         List<Song> songs = aura.ui.PlayerView.DemoCatalog.songs();
-        assertEquals(9, songs.size());
+        assertEquals(15, songs.size());
         assertEquals("happy", songs.get(0).getThemeKey());      // Take Me Out to the Ball Game
         assertEquals("calm", songs.get(1).getThemeKey());       // Amazing Grace
         assertEquals("happy", songs.get(2).getThemeKey());      // Code Monkey
@@ -194,6 +194,19 @@ class SongAndDemoTest {
         assertEquals("energetic", songs.get(6).getThemeKey());
         assertEquals("calm", songs.get(7).getThemeKey());
         assertEquals("classical", songs.get(8).getThemeKey());
+        // Vintage Hindi film classics + Kannada krithis (famous named artists)
+        assertEquals("happy", songs.get(9).getThemeKey());      // Aankhon Hi Aankhon Mein — Geeta Dutt & Rafi
+        assertEquals("energetic", songs.get(10).getThemeKey()); // Boojh Mera Kya Naam Re — Shamshad Begum
+        assertEquals("happy", songs.get(11).getThemeKey());     // Aaraam Taaram — Kishore Kumar
+        assertEquals("calm", songs.get(12).getThemeKey());      // Terey Bin Soona Soona Laagey — Lata Mangeshkar
+        assertEquals("classical", songs.get(13).getThemeKey()); // Nodide Venkata Ninna — Bombay Sisters
+        assertEquals("classical", songs.get(14).getThemeKey()); // Namo Namo Venkatesa — Bombay Sisters
+        assertEquals("Geeta Dutt & Mohammed Rafi", songs.get(9).getArtist());
+        assertEquals("Shamshad Begum", songs.get(10).getArtist());
+        assertEquals("Kishore Kumar", songs.get(11).getArtist());
+        assertEquals("Lata Mangeshkar", songs.get(12).getArtist());
+        assertEquals("Bombay Sisters", songs.get(13).getArtist());
+        assertEquals("Bombay Sisters", songs.get(14).getArtist());
         for (Song s : songs) {
             assertTrue(s.getSourceUrl().startsWith("https://archive.org/download/")
                     || s.getSourceUrl().startsWith("https://incompetech.com/"), s.getSourceUrl());
