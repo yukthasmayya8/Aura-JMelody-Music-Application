@@ -195,6 +195,11 @@ public class AuraPlayerApp extends Application {
         aura.store.MomentPinsStore momentPinsStore = new aura.store.MomentPinsStore(Path.of("data"));
         playerView.setMomentPins(momentPinsStore);
         focusTimer = new aura.service.FocusTimer(playbackService, playerView::startMoodMatchedMusic);
+        // Item 3: the honest session summary diffs these real counts at stop.
+        focusTimer.setLedger(() -> new aura.service.FocusTimer.Ledger() {
+            @Override public int notes() { return quickNotesStore.size(); }
+            @Override public int tasksDone() { return tasksStore.doneCount(); }
+        });
 
         // 4) Pages (one shared PlaybackService): Home, Player, Library, Relax,
         //    Create, Companion, Insights — the Companion Edition navigation
@@ -256,9 +261,26 @@ public class AuraPlayerApp extends Application {
         };
         gardenTicker.start();
         HomeView homeView = new HomeView(queue, playbackService, playerView,
-                () -> showPlayer[0].run(), () -> showJourney[0].run(), () -> showLibrary[0].run());
+                () -> showPlayer[0].run(), () -> showJourney[0].run(), () -> showLibrary[0].run(),
+                focusTimer, () -> showCompanion[0].run());
         homeView.setLibraryService(libraryService);
         homeView.setStats(listeningStats);
+        // Item 3 demo launch flags (session-only): preselect the mood check-in
+        // and optionally start its first preset so screenshots are deterministic.
+        for (String p : params) {
+            if (p.startsWith("--session=")) homeView.preselectMood(p.substring("--session=".length()));
+            if (p.startsWith("--sessionstart=")) {
+                homeView.preselectMood(p.substring("--sessionstart=".length()));
+                homeView.startFirstPreset();
+            }
+            if (p.startsWith("--sessionstop=")) {
+                // Start the first preset and end it at once: the honest
+                // "less than a minute" summary appears (screenshots/tests).
+                homeView.preselectMood(p.substring("--sessionstop=".length()));
+                homeView.startFirstPreset();
+                focusTimer.stop();
+            }
+        }
         aura.ui.ListeningView listeningView = new aura.ui.ListeningView(queue, listeningStats, dailyChallenge);
         // Companion Edition (Item 1): the always-on-top Dock + the Companion page.
         companionDock = new CompanionDock(stage, playbackService, focusTimer,
@@ -383,7 +405,10 @@ public class AuraPlayerApp extends Application {
                         + "-fx-background-color: " + (active ? "#22d3ee" : "rgba(255,255,255,0.10)") + ";"
                         + "-fx-text-fill: " + (active ? "#0b1026" : "#e2e8f0") + ";" + size + " -fx-cursor: hand;");
             }
-            if (idx == 0) homeView.refreshStretch();
+            if (idx == 0) {
+                homeView.refreshStretch();
+                homeView.refreshSessions();
+            }
             if (idx == 1) playerView.refreshPins();
             if (idx == 2) libraryView.refresh();
             if (idx == 3) relaxView.refresh();

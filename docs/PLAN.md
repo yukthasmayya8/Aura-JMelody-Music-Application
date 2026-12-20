@@ -194,6 +194,59 @@ SUCCESS** (14 new `SettingsTests`); 9 real-window screenshots pixel-verified:
 
 ---
 
+## STEP 4 — Item 3 record: Sessions (2026-12-20)
+
+**Home gained a "Session starter" section:** four mood chips —
+`Focused · Calm · Restless · Tired` — each showing two preset cards
+(a real study/break split), a status line, and a **Companion →** button.
+A preset starts the ONE `FocusTimer` the app already owns (the same timer the
+Companion Dock drives); starting a second session while one runs is refused
+with a written reason, never a silent no-op.
+
+| Section | What it really does |
+| --- | --- |
+| Mood chips | 4 chips from `SessionPlanner.MOODS`; picking one rebuilds its two preset cards below; an unknown/null mood falls back to the Focused set instead of dead-ending |
+| Preset cards | `SessionPlanner.presets(mood)` — ids unique across all moods, minutes ≥ 1, and every `reason` describes what the split does *inside AURA* ("short blocks are easier to start") — never what it does for body or mind |
+| Status line | idle → "pick a mood, then a preset" / running → "Focus session running — Study 15:00" / stopped → the honest summary; the running listener updates it live |
+| About card (Settings) | `AboutText.VERSION/ABOUT/DISCLAIMER` is the single source of truth: what AURA is, that nothing leaves the device, and plainly what it is **not** ("not a medical, health or wellness device … no health or therapeutic claims … talk to a professional, not to AURA") |
+
+**Honest summaries — `FocusTimer.Ledger`:** the timer takes a
+`setLedger(supplier)` snapshot of the local quick-notes/tasks counts when a
+session **starts**, and diffs them when it **stops** (clamped ≥ 0, so a
+mid-session delete can never report negative work). The summary text is built
+by `SessionPlanner.summaryLine(cycles, focusMinutes, notesAdded,
+tasksCompleted)`: `0/0` → "Stopped after less than a minute.", zero deltas are
+omitted entirely — only numbers the timer and the stores actually measured
+can appear.
+
+**Demo-only launch flags (never persisted):** `--session=<mood>` preselects
+the check-in, `--sessionstart=<mood>` also starts preset #1, and
+`--sessionstop=<mood>` starts then stops immediately so the honest
+"less than a minute" summary can be photographed.
+
+**Files:** new `service/SessionPlanner`, `service/AboutText`,
+`test/SessionTests`; `FocusTimer` gained `Ledger`/`setLedger` + start snapshot
+/ stop diff; `HomeView` gained the section (`selectMood`, `rebuildPresets`,
+`startPreset`, `refreshSessions`, `preselectMood`, `startFirstPreset`);
+`SettingsView` gained `aboutCard()`; `AuraPlayerApp` wired the ledger, the
+8-arg `HomeView`, `refreshSessions()` on Home show, and the session flags.
+
+**Verification (2026-12-20):** `mvn clean test` → **216 / 216 green, BUILD
+SUCCESS** (+12 new `SessionTests`, including a claim-word regex guard that
+fails the build if any health/therapeutic claim word appears in user-facing
+copy); 5 real-window screenshots pixel-verified:
+
+| Shot | Pixel check |
+| --- | --- |
+| i3-home | ✅ nav active rows 148–194 (Home, center 171); Session starter section present |
+| i3-mood | ✅ nav 171; home-vs-mood image diff shows real check-in/preset content changes |
+| i3-started `--sessionstart=restless` | ✅ nav 171; Restless selected, both presets, "Focus session running — Study 15:00" |
+| i3-stopped `--sessionstop=restless` | ✅ nav 171; honest "Stopped after less than a minute." summary |
+| i3-about `--page=settings` + wheel-down | ✅ nav active 574–622 (Settings, 8th); About card with the disclaimer visible |
+| launch logs | ✅ no application exceptions (only benign force-kill Maven errors) |
+
+---
+
 ## Data & JSON migration plan (no data loss)
 
 | File | Change |
@@ -222,9 +275,9 @@ SUCCESS** (14 new `SettingsTests`); 9 real-window screenshots pixel-verified:
 | 1 | ✅ `8e41e2b` | Kannada & Hindi famous-artist catalogue + README + screenshots + scroll fix |
 | 2 | ✅ `c2aa80d` | this file — STEP 0 verification record + STEP 1 plan |
 | 3 | ✅ `28ddeaa` | Item 1 — Companion Dock: notes/tasks stores, always-on-top dock, focus timer, Notes page, Moment Pins (+ tests) |
-| 4 | ✅ this commit | Item 2 — Relax Mode: 7-button nav restructure, Relax/Create pages, Breathing Volume (4-4/box/4-7-8), wind-down, Stress Buster, near-black overlay, Unwind games (+ tests) |
-| 5 | ✅ this commit | Item 5 — Settings: 8-button nav, theme pin ×8, Easy/Kids/Travel modes (PD-only + offline gate), font scale, reduce motion, phone preview (+ 14 tests) |
-| 6 | Item 3 | Mood check-in → Session presets, honest summaries, About disclaimer (+ tests) |
+| 4 | ✅ `1d7ee48` | Item 2 — Relax Mode: 7-button nav restructure, Relax/Create pages, Breathing Volume (4-4/box/4-7-8), wind-down, Stress Buster, near-black overlay, Unwind games (+ tests) |
+| 5 | ✅ `b7d9442` | Item 5 — Settings: 8-button nav, theme pin ×8, Easy/Kids/Travel modes (PD-only + offline gate), font scale, reduce motion, phone preview (+ 14 tests) |
+| 6 | ✅ this commit | Item 3 — Mood check-in → Session presets, honest summaries, About disclaimer (+ tests) |
 | 7 | Item 4 | 6 ambient Canvas scenes, fullscreen Visual Mode, reduce-motion (+ tests) |
 | 8 | Item 6 | language/artist/occasion on `Song` + migration tests, filter chips, My Music import/DnD |
 | 9 | Item 9 | class splits, logging, backup/restore, Credits page, Java screenshot tool, jpackage, GitHub Actions |

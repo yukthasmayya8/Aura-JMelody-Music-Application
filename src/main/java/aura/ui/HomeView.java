@@ -51,7 +51,9 @@ import javafx.scene.text.FontWeight;
 import javafx.scene.text.TextAlignment;
 import javafx.stage.FileChooser;
 import aura.model.Song;
+import aura.service.FocusTimer;
 import aura.service.PlaybackService;
+import aura.service.SessionPlanner;
 import aura.service.SongSearch;
 import aura.LibraryService;
 
@@ -76,15 +78,69 @@ public class HomeView extends VBox {
     private FlowPane stretchCards;
     private String emptyHint;
 
+    // ---- Item 3: mood check-in → session starter (drives the ONE FocusTimer)
+    private final FocusTimer focusTimer;
+    private final Runnable showCompanion;
+    private FlowPane moodChips;
+    private FlowPane presetFlow;
+    private Label sessionStatus;
+    private String selectedMood;
+
     public HomeView(List<Song> catalogue, PlaybackService service, PlayerView playerView,
-             Runnable showPlayer, Runnable showJourney, Runnable showLibrary) {
+             Runnable showPlayer, Runnable showJourney, Runnable showLibrary,
+             FocusTimer focusTimer, Runnable showCompanion) {
         this.catalogue = catalogue;
         this.service = service;
         this.playerView = playerView;
         this.showPlayer = showPlayer;
         this.showJourney = showJourney;
         this.showLibrary = showLibrary;
+        this.focusTimer = focusTimer;
+        this.showCompanion = showCompanion == null ? () -> { } : showCompanion;
         build();
+        // Live status: running → say so; stopped → show the honest summary
+        // the timer just composed (focus minutes + real note/task deltas).
+        focusTimer.runningProperty().addListener((obs, o, n) -> {
+            if (Boolean.TRUE.equals(n)) {
+                setStatus("▶ Focus session running — follow it on Companion or the Dock.", "#a5b4fc");
+            } else {
+                String s = focusTimer.getSummary();
+                if (s != null && !s.isBlank()) setStatus(s, "#6ee7b7");
+            }
+        });
+    }
+
+    /** Called on page show: reflect a session that started elsewhere. */
+    public void refreshSessions() {
+        if (focusTimer.isRunning()) {
+            setStatus("▶ Focus session running — " + focusTimer.getReadout()
+                    + " · follow it on Companion or the Dock.", "#a5b4fc");
+        } else {
+            String s = focusTimer.getSummary();
+            if (s != null && !s.isBlank()) setStatus(s, "#6ee7b7");
+        }
+    }
+
+    /**
+     * Demo launch flag {@code --session=<mood>}: preselect a check-in chip
+     * for this run only (session-only; nothing is persisted).
+     */
+    public void preselectMood(String mood) {
+        if (mood == null) return;
+        String want = mood.strip();
+        for (String m : SessionPlanner.MOODS) {
+            if (m.equalsIgnoreCase(want)) { selectedMood = m; break; }
+        }
+        if (selectedMood == null) return;
+        restyleChips();
+        rebuildPresets();
+    }
+
+    /** Demo launch flag {@code --sessionstart=<mood>}: also start preset #1. */
+    public void startFirstPreset() {
+        if (selectedMood == null) return;
+        List<SessionPlanner.Preset> list = SessionPlanner.presets(selectedMood);
+        if (!list.isEmpty()) startPreset(list.get(0));
     }
 
     public void setLibraryService(LibraryService ls) {
@@ -158,6 +214,40 @@ public class HomeView extends VBox {
         HBox heroButtons = new HBox(12, playBtn, journeyBtn, libraryBtn);
         heroButtons.setAlignment(Pos.CENTER_LEFT);
 
+        // ---- Item 3: mood check-in → session starter (the ONE FocusTimer) ----
+        Label checkInTitle = new Label("Session starter");
+        checkInTitle.setFont(Font.font("Segoe UI", FontWeight.EXTRA_BOLD, 20));
+        checkInTitle.setTextFill(Color.WHITE);
+        Label checkInHint = new Label("How's your focus? Pick a mood — every preset is a simple "
+                + "timer with an honest reason, and the minutes it counts are the minutes you "
+                + "actually spend.");
+        checkInHint.setFont(Font.font("Segoe UI", 12));
+        checkInHint.setTextFill(Color.web("#94a3b8"));
+        checkInHint.setWrapText(true);
+        checkInHint.setMaxWidth(760);
+        moodChips = new FlowPane(8, 8);
+        moodChips.setAlignment(Pos.CENTER_LEFT);
+        for (String mood : SessionPlanner.MOODS) {
+            Button chip = navButton(mood, false);
+            final String m = mood;
+            chip.setOnAction(e -> selectMood(m));
+            moodChips.getChildren().add(chip);
+        }
+        presetFlow = new FlowPane(12, 12);
+        presetFlow.setPrefWrapLength(760);
+        presetFlow.setMaxWidth(800);
+        presetFlow.setAlignment(Pos.CENTER_LEFT);
+        sessionStatus = new Label("");
+        sessionStatus.setFont(Font.font("Segoe UI", FontWeight.SEMI_BOLD, 13));
+        sessionStatus.setTextFill(Color.web("#6ee7b7"));
+        sessionStatus.setWrapText(true);
+        HBox.setHgrow(sessionStatus, Priority.ALWAYS);
+        Button openCompanion = navButton("Companion →", false);
+        openCompanion.setOnAction(e -> showCompanion.run());
+        HBox statusRow = new HBox(10, sessionStatus, openCompanion);
+        statusRow.setAlignment(Pos.CENTER_LEFT);
+        rebuildPresets();
+
         TextField search = new TextField();
         this.searchField = search;
         search.setPromptText("Search songs or artists…");
@@ -220,7 +310,9 @@ public class HomeView extends VBox {
         cards.setAlignment(Pos.CENTER);
         rebuildCards("");
 
-        getChildren().addAll(welcome, sub, heroButtons, searchRow,
+        getChildren().addAll(welcome, sub, heroButtons,
+                checkInTitle, checkInHint, moodChips, presetFlow, statusRow,
+                searchRow,
                 stretchTitle, sliderRow, stretchHint, stretchCards, songsTitle, cards);
         setSpacing(14);
         setPadding(new Insets(26, 30, 22, 30));
@@ -247,6 +339,86 @@ public class HomeView extends VBox {
                 + "-fx-background-color: " + (primary ? "#22d3ee" : "rgba(255,255,255,0.12)") + ";"
                 + "-fx-text-fill: " + (primary ? "#0b1026" : "#e2e8f0") + ";");
         return b;
+    }
+
+    // ------------------------------------------- Item 3: session starter
+
+    /** Toggle a mood chip on/off and rebuild its presets (never empty). */
+    private void selectMood(String mood) {
+        selectedMood = mood.equals(selectedMood) ? null : mood;
+        restyleChips();
+        rebuildPresets();
+    }
+
+    private void restyleChips() {
+        for (javafx.scene.Node n : moodChips.getChildren()) {
+            if (!(n instanceof Button b)) continue;
+            boolean active = b.getText().equals(selectedMood);
+            b.setStyle("-fx-background-radius: 14; -fx-padding: 10 18 10 18; -fx-cursor: hand;"
+                    + "-fx-background-color: " + (active ? "#22d3ee" : "rgba(255,255,255,0.12)") + ";"
+                    + "-fx-text-fill: " + (active ? "#0b1026" : "#e2e8f0") + ";");
+        }
+    }
+
+    /** Render the chosen mood's presets, or an honest hint when none is picked. */
+    private void rebuildPresets() {
+        if (presetFlow == null) return;
+        presetFlow.getChildren().clear();
+        if (selectedMood == null) {
+            Label empty = new Label("Pick a mood above to see its session presets.");
+            empty.setFont(Font.font("Segoe UI", 13));
+            empty.setTextFill(Color.web("#94a3b8"));
+            presetFlow.getChildren().add(empty);
+            return;
+        }
+        for (SessionPlanner.Preset p : SessionPlanner.presets(selectedMood)) {
+            presetFlow.getChildren().add(presetCard(p));
+        }
+    }
+
+    private VBox presetCard(SessionPlanner.Preset p) {
+        Label title = new Label(p.label());
+        title.setFont(Font.font("Segoe UI", FontWeight.BOLD, 14));
+        title.setTextFill(Color.WHITE);
+        Label blocks = new Label(p.studyMin() + " min study · " + p.breakMin() + " min break");
+        blocks.setFont(Font.font("Segoe UI", FontWeight.BOLD, 12));
+        blocks.setTextFill(Color.web("#22d3ee"));
+        Label reason = new Label(p.reason());
+        reason.setFont(Font.font("Segoe UI", 11.5));
+        reason.setTextFill(Color.web("#a5b4fc"));
+        reason.setWrapText(true);
+        reason.setMaxWidth(210);
+        Button start = navButton("▶ Start", true);
+        start.setOnAction(e -> startPreset(p));
+        VBox card = new VBox(6, title, blocks, reason, start);
+        card.setPrefWidth(232);
+        card.setPadding(new Insets(14));
+        card.setStyle("-fx-background-color: rgba(165,180,252,0.10); -fx-background-radius: 18;"
+                + "-fx-border-color: rgba(165,180,252,0.35); -fx-border-radius: 18; -fx-border-width: 1;");
+        return card;
+    }
+
+    /**
+     * Start the preset on the ONE shared FocusTimer. A second session can
+     * never start beside a running one — the user is told why instead of
+     * silently doing nothing.
+     */
+    private void startPreset(SessionPlanner.Preset p) {
+        if (focusTimer.isRunning()) {
+            setStatus("A focus session is already running — stop it on Companion (or the Dock) "
+                    + "first, then start “" + p.label() + "”.", "#fbbf24");
+            return;
+        }
+        focusTimer.start(p.studyMin(), p.breakMin());
+        setStatus("✓ " + p.label() + " started — " + p.studyMin() + " min study / "
+                + p.breakMin() + " min break. The music eases down on breaks and returns after.",
+                "#6ee7b7");
+    }
+
+    private void setStatus(String text, String color) {
+        if (sessionStatus == null) return;
+        sessionStatus.setTextFill(Color.web(color));
+        sessionStatus.setText(text);
     }
 
     /** Ctrl+F: jump to Home and focus the instant search box. */

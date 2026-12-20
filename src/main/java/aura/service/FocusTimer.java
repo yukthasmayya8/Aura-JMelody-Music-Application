@@ -28,8 +28,22 @@ import javafx.beans.property.StringProperty;
  */
 public final class FocusTimer {
 
+    /**
+     * Live counts of what the user did while a session runs (Item 3). The app
+     * supplies a supplier over the real local stores; the timer snapshots it
+     * at start and diffs it at stop, so a summary can only ever report
+     * changes that actually happened on this device.
+     */
+    public interface Ledger {
+        int notes();
+        int tasksDone();
+    }
+
     private final PlaybackService service;
     private final Runnable onFocusStart;
+
+    private java.util.function.Supplier<Ledger> ledger;
+    private Ledger ledgerStart;
 
     private FocusSession session;
     private double baseVolume = -1;
@@ -82,6 +96,28 @@ public final class FocusTimer {
         });
     }
 
+    /**
+     * Supply the live note/task counts (Item 3). Snapshotted when a session
+     * starts and diffed when it stops; null (or a throwing supplier) simply
+     * means no note/task part in the summary — never a made-up number.
+     */
+    public void setLedger(java.util.function.Supplier<Ledger> ledger) {
+        this.ledger = ledger;
+    }
+
+    private static Ledger snapshot(java.util.function.Supplier<Ledger> supplier) {
+        if (supplier == null) return null;
+        try {
+            Ledger l = supplier.get();
+            return l == null ? null : new Ledger() {
+                @Override public int notes() { return Math.max(0, l.notes()); }
+                @Override public int tasksDone() { return Math.max(0, l.tasksDone()); }
+            };
+        } catch (RuntimeException ex) {
+            return null;
+        }
+    }
+
     /** Start a session with the given block lengths (minutes, minimum 1). */
     public void start(int studyMin, int breakMin) {
         if (isRunning()) return;
@@ -90,6 +126,7 @@ public final class FocusTimer {
         session = new FocusSession(studyMinutes, breakMinutes);
         session.start();
         summary.set("");
+        ledgerStart = snapshot(ledger);
         baseVolume = service.getVolume();
         lastNanos = System.nanoTime();
         onFocusStart.run();
@@ -114,12 +151,18 @@ public final class FocusTimer {
             int mins = cyclesDone * studyMinutes
                     + (session.phase() == FocusSession.Phase.STUDY
                             ? (int) Math.round(studyMinutes * session.phaseProgress()) : 0);
-            if (cyclesDone == 0 && mins == 0) {
-                summary.set("Stopped after less than a minute.");
-            } else {
-                summary.set(cyclesDone + (cyclesDone == 1 ? " cycle" : " cycles")
-                        + " · " + mins + " min focused");
+            // Item 3: honest extras — only deltas that happened during THIS
+            // session (clamped at 0; deleting notes mid-session never yields
+            // a negative count).
+            int notesDelta = 0;
+            int tasksDelta = 0;
+            Ledger now = snapshot(ledger);
+            if (ledgerStart != null && now != null) {
+                notesDelta = Math.max(0, now.notes() - ledgerStart.notes());
+                tasksDelta = Math.max(0, now.tasksDone() - ledgerStart.tasksDone());
             }
+            ledgerStart = null;
+            summary.set(SessionPlanner.summaryLine(cyclesDone, mins, notesDelta, tasksDelta));
             session.stop();
             session = null;
         }

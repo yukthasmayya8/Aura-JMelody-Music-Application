@@ -94,7 +94,7 @@ public final class SettingsView extends VBox {
         intro.setMaxWidth(820);
 
         getChildren().addAll(title, intro, themeCard(), modeCard(), fontCard(),
-                accessibilityCard(), phoneCard(), footerNote());
+                accessibilityCard(), phoneCard(), aboutCard(), footerNote());
         setSpacing(14);
         setPadding(new Insets(20, 26, 22, 26));
         setMaxWidth(940);
@@ -233,6 +233,24 @@ public final class SettingsView extends VBox {
         Label sub = hint("Shows how each page reflows inside a phone-sized frame. The window and "
                 + "the navigation stay exactly where they are.");
         VBox card = new VBox(10, head, phonePreviewBox, sub);
+        card.setStyle(CARD);
+        return card;
+    }
+
+    /** Item 3: About + the honest disclaimer, one source of truth (AboutText). */
+    private VBox aboutCard() {
+        Label head = sectionTitle("About");
+        Label about = new Label(aura.service.AboutText.VERSION + " — " + aura.service.AboutText.ABOUT);
+        about.setFont(Font.font("Segoe UI", 13));
+        about.setTextFill(Color.web("#e2e8f0"));
+        about.setWrapText(true);
+        about.setMaxWidth(820);
+        Label disc = new Label(aura.service.AboutText.DISCLAIMER);
+        disc.setFont(Font.font("Segoe UI", 12.5));
+        disc.setTextFill(Color.web(HINT_FILL));
+        disc.setWrapText(true);
+        disc.setMaxWidth(820);
+        VBox card = new VBox(8, head, about, disc);
         card.setStyle(CARD);
         return card;
     }
