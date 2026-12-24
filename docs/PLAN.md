@@ -247,6 +247,57 @@ copy); 5 real-window screenshots pixel-verified:
 
 ---
 
+## STEP 5 — Item 4 record: Ambient scenes & Visual Mode (2026-12-24)
+
+**Relax gained a 6th section — "Scenes":** six decorative Canvas visuals
+(`Aurora Drift · Rain on Glass · Ocean Swell · Starfield · Ember Drift ·
+Morning Mist`) drawn by one shared renderer, over a picker row of six chips,
+a hint line, and the **Open Visual Mode (fullscreen)** button. Scenes are
+pure decoration: they read nothing from and write nothing to the one shared
+`PlaybackService` (never playback, never volume), and each scene says so in
+the section hint.
+
+| Piece | What it really does |
+| --- | --- |
+| `service/AmbientScenes` | the six scenes as data (palette, particle count, speed, seed) plus the pure motion maths: `xAt`/`yAt` are deterministic in scene+index+time (the drift is provably real — two times never return the same value) and `animate(reduceMotion)` is the single reduce-motion decision |
+| `ui/AmbientSceneCanvas` | StackPane + Canvas + one `AnimationTimer`; the timer runs **only** between `activate()` and `deactivate()` (leaving the Relax page or closing Visual Mode stops it), Reduce motion draws one still frame and never starts the timer, toggling the setting live is picked up by `refreshMotion()` without rewinding the scene time |
+| `ui/VisualModeOverlay` | fullscreen over the existing Stage (remembers and restores the prior fullscreen state); chrome (scene label, song status, six scene chips, Exit button) auto-hides after 4 s and wakes on mouse move/press; Esc exits; opening it suspends the Relax preview so only **one** scene timer ever runs, and closing it resumes the preview |
+| Relax `scenes` section | 6th chip/section (`KEYS` + `showSection`); switching away from it deactivates the canvas like every other section's timers |
+| Launch flags (demo only, never persisted) | `--visual[=scene]` opens fullscreen Visual Mode on that scene, `--section=scenes` opens the Scenes section (page alias `"scenes"` → 3) |
+
+**Verification bug (found and fixed in this step):** the first captured shot
+showed a blank preview — the backdrop through an empty canvas. Runtime
+tracing proved the timer was running (600+ pulses) while the canvas stayed
+`0×0`: `Node.resize()` (what `resizeRelocate` calls) never reaches a
+`Canvas`'s own width/height properties, so `drawFrame` early-returned on
+every frame. `layoutChildren` now sets `canvas.setWidth/setHeight` directly
+(and only when the size actually changed, since resizing clears the canvas);
+the still-frame and timer paths both repaint immediately after.
+
+**Files:** new `service/AmbientScenes`, `ui/AmbientSceneCanvas`,
+`ui/VisualModeOverlay`, `test/SceneTests`; `RelaxView` gained the 6th
+section (`buildScenes`, `refreshSceneChips`, `setSceneMotion`,
+`suspendScenes`, `refresh`, `stopTransient` hooks); `AuraPlayerApp` wired
+the overlay into the app root, the `--visual`/`--section=scenes` flags,
+reduce motion, and dispose.
+
+**Verification (2026-12-24):** `mvn clean test` → **228 / 228 green, BUILD
+SUCCESS** (+12 new `SceneTests`); real-window screenshots pixel-verified:
+
+| Shot | Pixel check |
+| --- | --- |
+| i4-scenes `--section=scenes` | ✅ nav active rows 330–378 (Relax, center 354); aurora ribbons drawn in the preview canvas (545 unique colours inside the canvas rect vs 137 when blank), "Aurora Drift" chip active, hint + Visual Mode button present |
+| i4-visual `--visual=<scene>` | ✅ fullscreen 1920×1020, foreground + pixel-ownership guard pass; scene renders edge-to-edge with chrome visible (scene label, six chips, "Exit Visual Mode · Esc") |
+| i4-visual-embers `--visual=embers` | ✅ fullscreen Ember Drift — proves the launch flag picks the scene (chrome auto-hid after its 4 s, as designed) |
+| imgdiff | ✅ same scene at two moments → 3754 sampled cells differ (the animation is real motion); Starfield vs Ember Drift → 576 differ (scenes are visually distinct) |
+| launch logs | ✅ no application exceptions (only benign force-kill Maven errors) |
+
+Capture note: live clicks during the capture windows switched the scene in
+the chrome shot (user interaction at the machine, acknowledged); the
+`--visual=<scene>` flag itself is proven by the Ember Drift shot.
+
+---
+
 ## Data & JSON migration plan (no data loss)
 
 | File | Change |
@@ -277,8 +328,8 @@ copy); 5 real-window screenshots pixel-verified:
 | 3 | ✅ `28ddeaa` | Item 1 — Companion Dock: notes/tasks stores, always-on-top dock, focus timer, Notes page, Moment Pins (+ tests) |
 | 4 | ✅ `1d7ee48` | Item 2 — Relax Mode: 7-button nav restructure, Relax/Create pages, Breathing Volume (4-4/box/4-7-8), wind-down, Stress Buster, near-black overlay, Unwind games (+ tests) |
 | 5 | ✅ `b7d9442` | Item 5 — Settings: 8-button nav, theme pin ×8, Easy/Kids/Travel modes (PD-only + offline gate), font scale, reduce motion, phone preview (+ 14 tests) |
-| 6 | ✅ this commit | Item 3 — Mood check-in → Session presets, honest summaries, About disclaimer (+ tests) |
-| 7 | Item 4 | 6 ambient Canvas scenes, fullscreen Visual Mode, reduce-motion (+ tests) |
+| 6 | ✅ `9b6244c` | Item 3 — Mood check-in → Session presets, honest summaries, About disclaimer (+ tests) |
+| 7 | ✅ this commit | Item 4 — 6 ambient Canvas scenes, fullscreen Visual Mode, reduce-motion (+ tests) |
 | 8 | Item 6 | language/artist/occasion on `Song` + migration tests, filter chips, My Music import/DnD |
 | 9 | Item 9 | class splits, logging, backup/restore, Credits page, Java screenshot tool, jpackage, GitHub Actions |
 | 10 | README | rewrite last: pitch, feature table, who-is-it-for, screenshots, Mermaid, demo, real counts, mobile-readiness (Gluon path, not claimed) |
@@ -288,7 +339,7 @@ copy); 5 real-window screenshots pixel-verified:
 Extra (not a plan row): a local run on 2026-12-24 found Sketch Studio's
 freehand stroke crashing on the first drag (`livePoints.get(-1)` — the press
 handler cleared the list without seeding it); fixed and covered by the green
-suite in its own signed commit.
+suite in its own signed commit `d698cdf`.
 
 ## Risks & mitigations
 

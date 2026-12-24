@@ -75,6 +75,7 @@ public class AuraPlayerApp extends Application {
     private aura.ui.RelaxView relaxView;
     private aura.ui.CreateView createView;
     private aura.ui.RelaxOverlay relaxOverlay;
+    private aura.ui.VisualModeOverlay visualMode;
     private aura.service.BreathingTimer breathingTimer;
     private PlayerView playerView;
     private ThemeService.ThemeController themeController;
@@ -211,6 +212,7 @@ public class AuraPlayerApp extends Application {
         Runnable[] showGallery = { () -> { } };
         Runnable[] showCompanion = { () -> { } };
         Runnable[] openRelaxMode = { () -> { } };
+        Runnable[] openVisualMode = { () -> { } };
         LibraryView libraryView = new LibraryView(libraryService, historyService, playbackService, () -> showPlayer[0].run());
         MoodJourneyView journeyView = new MoodJourneyView(queue, playbackService, playerView, () -> showPlayer[0].run());
         breathingTimer = new aura.service.BreathingTimer(playbackService, focusTimer);
@@ -222,7 +224,7 @@ public class AuraPlayerApp extends Application {
         unwindView = new aura.activity.UnwindView(playbackService, themeController);
         unwindView.setGarden(moodGarden);
         relaxView = new aura.ui.RelaxView(playbackService, breathingTimer, journeyView, unwindView,
-                () -> openRelaxMode[0].run());
+                () -> openRelaxMode[0].run(), () -> openVisualMode[0].run());
         createView = new aura.ui.CreateView(studioView, galleryView);
 
         // ---- Mood Garden (Phase 5): plants grow with REAL listening time ----
@@ -449,7 +451,7 @@ public class AuraPlayerApp extends Application {
                 startPage = switch (p.substring("--page=".length()).toLowerCase(java.util.Locale.ROOT)) {
                     case "player" -> 1;
                     case "library" -> 2;
-                    case "relax", "journey", "breathe", "wind", "stress", "unwind" -> 3;
+                    case "relax", "journey", "breathe", "wind", "stress", "unwind", "scenes" -> 3;
                     case "create", "playdo", "play-do", "do", "studio", "artwork", "drawalong", "gallery" -> 4;
                     case "companion", "notes", "tasks" -> 5;
                     case "listening", "stats", "insights" -> 6;
@@ -470,7 +472,7 @@ public class AuraPlayerApp extends Application {
             if (p.startsWith("--section=")) {
                 String key = p.substring("--section=".length()).toLowerCase(java.util.Locale.ROOT);
                 switch (key) {
-                    case "journey", "breathe", "wind", "stress", "unwind" -> {
+                    case "journey", "breathe", "wind", "stress", "unwind", "scenes" -> {
                         showPage.accept(3);
                         relaxView.showSection(key);
                     }
@@ -495,6 +497,18 @@ public class AuraPlayerApp extends Application {
                 showPage.accept(3);
                 relaxView.showSection("breathe");
                 relaxModeRequested[0] = true;
+            }
+        }
+        // Optional demo launch: --visual[=scene] opens the fullscreen Visual
+        // Mode on Relax › Scenes (screenshots/demo script; never persisted).
+        boolean[] visualRequested = { false };
+        String[] visualScene = { aura.service.AmbientScenes.ALL.get(0).id() };
+        for (String p : params) {
+            if (p.equals("--visual") || p.startsWith("--visual=")) {
+                showPage.accept(3);
+                relaxView.showSection("scenes");
+                visualRequested[0] = true;
+                if (p.startsWith("--visual=")) visualScene[0] = p.substring("--visual=".length());
             }
         }
         // Optional demo launch: --activity=along opens Draw Along on Create
@@ -601,12 +615,25 @@ public class AuraPlayerApp extends Application {
         // ---- Near-black Relax mode: full-window overlay above everything ----
         relaxOverlay = new aura.ui.RelaxOverlay(playbackService, breathingTimer);
         openRelaxMode[0] = relaxOverlay::show;
-        javafx.scene.layout.StackPane appRoot = new javafx.scene.layout.StackPane(root, relaxOverlay);
+        // ---- Visual Mode (Item 4): fullscreen ambient scene overlay ----
+        visualMode = new aura.ui.VisualModeOverlay(playbackService, stage);
+        openVisualMode[0] = () -> {
+            relaxView.suspendScenes(); // only one scene timer runs at a time
+            visualMode.show(relaxView.sceneId());
+        };
+        visualMode.setOnHidden(() -> relaxView.refresh()); // preview resumes
+        javafx.scene.layout.StackPane appRoot =
+                new javafx.scene.layout.StackPane(root, relaxOverlay, visualMode);
 
         Scene scene = new Scene(appRoot, 1060, 740);
         // --relaxmode: the scene exists now, so the overlay can register its
         // Esc filter and open (deferred from the flag loop above).
         if (relaxModeRequested[0]) relaxOverlay.show();
+        // --visual[=scene]: same deferral for the fullscreen Visual Mode.
+        if (visualRequested[0]) {
+            relaxView.suspendScenes();
+            visualMode.show(visualScene[0]);
+        }
 
         // ---- Settings (Item 5): font zoom, phone preview, reduce motion ----
         // Font scale zooms text and layout TOGETHER: root is laid out at
@@ -648,6 +675,9 @@ public class AuraPlayerApp extends Application {
             }
             playerView.setReduceMotion(settings.isReduceMotion());
             relaxOverlay.setReduceMotion(settings::isReduceMotion);
+            relaxView.setSceneMotion(settings::isReduceMotion);
+            visualMode.setReduceMotion(settings::isReduceMotion);
+            visualMode.refreshMotion();
         };
         scene.widthProperty().addListener((obs, o, n) -> fitRoot.run());
         scene.heightProperty().addListener((obs, o, n) -> fitRoot.run());
@@ -842,6 +872,7 @@ public class AuraPlayerApp extends Application {
     public void stop() {
         if (gardenTicker != null) gardenTicker.stop(); // no timer outlives the window
         if (relaxOverlay != null) relaxOverlay.dispose(); // stops auto-hide, leaves near-black mode
+        if (visualMode != null) visualMode.dispose(); // stops the scene timer, leaves fullscreen
         if (relaxView != null) relaxView.stopTransient(); // breathing restores the volume, games stop
         if (createView != null) createView.stopTimers(); // Draw Along pace dot stops
         if (breathingTimer != null) breathingTimer.dispose();

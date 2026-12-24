@@ -40,13 +40,15 @@ import java.util.Locale;
  */
 public class RelaxView extends VBox {
 
-    private static final String[] KEYS = {"journey", "breathe", "wind", "stress", "unwind"};
+    private static final String[] KEYS = {"journey", "breathe", "wind", "stress", "unwind", "scenes"};
 
     private final PlaybackService service;
     private final BreathingTimer breathing;
     private final MoodJourneyView journey;
     private final UnwindView unwind;
     private final Runnable openRelaxMode;
+    private final Runnable openVisualMode;
+    private final aura.ui.AmbientSceneCanvas scenesCanvas = new aura.ui.AmbientSceneCanvas();
 
     private String section = "journey";
     private final Button chipJourney = chip("Mood Journey", "journey");
@@ -54,6 +56,7 @@ public class RelaxView extends VBox {
     private final Button chipWind = chip("Wind down", "wind");
     private final Button chipStress = chip("Stress Buster", "stress");
     private final Button chipUnwind = chip("Unwind", "unwind");
+    private final Button chipScenes = chip("Scenes", "scenes");
     private final VBox content = new VBox(4);
 
     // ---- Breathe section
@@ -93,12 +96,14 @@ public class RelaxView extends VBox {
             + " -fx-background-radius: 10; -fx-cursor: hand; -fx-padding: 6 12 6 12;";
 
     public RelaxView(PlaybackService service, BreathingTimer breathing,
-                     MoodJourneyView journey, UnwindView unwind, Runnable openRelaxMode) {
+                     MoodJourneyView journey, UnwindView unwind, Runnable openRelaxMode,
+                     Runnable openVisualMode) {
         this.service = service;
         this.breathing = breathing;
         this.journey = journey;
         this.unwind = unwind;
         this.openRelaxMode = openRelaxMode == null ? () -> { } : openRelaxMode;
+        this.openVisualMode = openVisualMode == null ? () -> { } : openVisualMode;
         build();
         showSection("journey");
     }
@@ -130,14 +135,15 @@ public class RelaxView extends VBox {
         HBox head = new HBox(14, relaxModeBtn, statusLabel);
         head.setAlignment(Pos.CENTER_LEFT);
 
-        HBox chips = new HBox(8, chipJourney, chipBreathe, chipWind, chipStress, chipUnwind);
+        HBox chips = new HBox(8, chipJourney, chipBreathe, chipWind, chipStress, chipUnwind, chipScenes);
         chips.setAlignment(Pos.CENTER_LEFT);
 
         buildBreathe();
         buildWind();
         buildStress();
+        buildScenes();
 
-        content.getChildren().setAll(journey, breatheSection, windSection, stressSection, unwind);
+        content.getChildren().setAll(journey, breatheSection, windSection, stressSection, unwind, scenesSection);
         content.setMaxWidth(900);
 
         getChildren().addAll(title, intro, head, chips, content);
@@ -423,6 +429,81 @@ public class RelaxView extends VBox {
         }
     }
 
+    // -------------------------------------------------------------- Scenes
+
+    private VBox scenesSection;
+    private final Label scenesName = new Label("");
+    private final java.util.List<Button> sceneChips = new java.util.ArrayList<>();
+
+    private void buildScenes() {
+        for (aura.service.AmbientScenes.Scene s : aura.service.AmbientScenes.all()) {
+            Button b = new Button(s.name());
+            b.setFont(Font.font("Segoe UI", FontWeight.BOLD, 12.5));
+            b.setOnAction(e -> {
+                scenesCanvas.setScene(s.id());
+                refreshSceneChips();
+                scenesName.setText(s.hint());
+            });
+            sceneChips.add(b);
+        }
+        HBox picker = new HBox(8, sceneChips.toArray(new Button[0]));
+        picker.setAlignment(Pos.CENTER_LEFT);
+
+        scenesCanvas.setPrefHeight(240);
+        scenesCanvas.setMinHeight(240);
+        StackPane backdrop = new StackPane(scenesCanvas);
+        backdrop.setStyle("-fx-background-color: rgba(255,255,255,0.06); -fx-background-radius: 16;"
+                + " -fx-border-color: rgba(255,255,255,0.22); -fx-border-radius: 16; -fx-border-width: 1;");
+        backdrop.setPadding(new Insets(6));
+        backdrop.setMaxWidth(900);
+
+        Button visualBtn = new Button("▣ Open Visual Mode (fullscreen)");
+        visualBtn.setStyle("-fx-background-color: #22d3ee; -fx-text-fill: #0b1026;"
+                + " -fx-background-radius: 12; -fx-font-weight: bold; -fx-padding: 8 16 8 16; -fx-cursor: hand;");
+        visualBtn.setOnAction(e -> openVisualMode.run());
+
+        scenesName.setFont(Font.font("Segoe UI", 12.5));
+        scenesName.setTextFill(Color.web("#94a3b8"));
+        scenesName.setWrapText(true);
+        scenesName.setMaxWidth(780);
+        scenesName.setText(aura.service.AmbientScenes.ALL.get(0).hint());
+
+        scenesSection = new VBox(10, sectionTitle("Ambient scenes — six Canvas visuals"),
+                hint("Pure decoration over the music: scenes never touch playback or volume. "
+                        + "With Reduce motion on (Settings), each scene draws one still frame instead of moving."),
+                picker, backdrop, new HBox(10, visualBtn, scenesName));
+        scenesSection.setPadding(new Insets(6));
+        refreshSceneChips();
+    }
+
+    private void refreshSceneChips() {
+        String current = scenesCanvas.sceneId();
+        for (int i = 0; i < sceneChips.size(); i++) {
+            boolean selected = aura.service.AmbientScenes.ALL.get(i).id().equals(current);
+            styleChip(sceneChips.get(i), selected);
+        }
+    }
+
+    /** Settings › Accessibility — Reduce motion reaches the scene renderer. */
+    public void setSceneMotion(java.util.function.BooleanSupplier supplier) {
+        scenesCanvas.setReduceMotion(supplier);
+        scenesCanvas.refreshMotion();
+    }
+
+    /**
+     * The fullscreen Visual Mode opened: pause the preview behind it so only
+     * one scene timer runs (the mode's own). The preview resumes when the
+     * mode closes (visualMode.setOnHidden → refresh()).
+     */
+    public void suspendScenes() {
+        scenesCanvas.deactivate();
+    }
+
+    /** The scene the preview is on — Visual Mode opens on the same one. */
+    public String sceneId() {
+        return scenesCanvas.sceneId();
+    }
+
     // -------------------------------------------------------------- misc
 
     private static final class Caption extends Label {
@@ -449,6 +530,7 @@ public class RelaxView extends VBox {
         if ("breathe".equals(section)) breathing.stop();
         if ("stress".equals(section)) stopStress();
         if ("unwind".equals(section)) unwind.stopActivities();
+        if ("scenes".equals(section)) scenesCanvas.deactivate();
         section = k;
         if ("stress".equals(section)) {
             stressGame.reset();
@@ -456,6 +538,7 @@ public class RelaxView extends VBox {
             stressHud.setText("");
             startStress();
         }
+        if ("scenes".equals(section)) scenesCanvas.activate();
         applySection();
     }
 
@@ -471,11 +554,16 @@ public class RelaxView extends VBox {
         styleChip(chipWind, "wind".equals(section));
         styleChip(chipStress, "stress".equals(section));
         styleChip(chipUnwind, "unwind".equals(section));
+        styleChip(chipScenes, "scenes".equals(section));
     }
 
-    /** Called every time the page is shown. */
+    /**
+     * Called every time the page is shown — and when Visual Mode closes, so
+     * the scenes preview (suspended behind the mode) starts again.
+     */
     public void refresh() {
         applySection();
+        if ("scenes".equals(section)) scenesCanvas.activate(); // idempotent
     }
 
     /**
@@ -486,6 +574,7 @@ public class RelaxView extends VBox {
         breathing.stop();
         stopStress();
         unwind.stopActivities();
+        scenesCanvas.deactivate();
     }
 
     private void flash(String message) {
