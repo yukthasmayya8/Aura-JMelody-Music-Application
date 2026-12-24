@@ -32,6 +32,11 @@ public final class SongJson {
         m.put("themeKey", s.getThemeKey());
         m.put("artworkPath", s.getArtworkPath());
         m.put("downloadPermitted", s.isDownloadPermitted());
+        // Item 6 browsing metadata: always written (null when unknown) so a
+        // round trip is stable; older files simply lack these keys.
+        m.put("language", s.getLanguage());
+        m.put("occasion", s.getOccasion());
+        m.put("durationMillis", s.getDurationMillis());
         m.put("cacheStatus", s.getCacheStatus() == null ? Song.CacheStatus.UNKNOWN.name() : s.getCacheStatus().name());
         return m;
     }
@@ -50,6 +55,9 @@ public final class SongJson {
                 .sourceUrl(str(m.get("sourceUrl"))).localCachePath(str(m.get("localCachePath")))
                 .licenseAttribution(str(m.get("licenseAttribution"))).themeKey(str(m.get("themeKey")))
                 .artworkPath(str(m.get("artworkPath"))).downloadPermitted(bool(m.get("downloadPermitted")))
+                // Item 6: keys absent from pre-Item-6 files read as null / 0 — old files load unchanged.
+                .language(str(m.get("language"))).occasion(str(m.get("occasion")))
+                .durationMillis(num(m.get("durationMillis")))
                 .cacheStatus(cacheStatus(str(m.get("cacheStatus"))));
         Object moods = m.get("moods");
         if (moods instanceof List<?> list) {
@@ -62,6 +70,12 @@ public final class SongJson {
     }
 
     private static String str(Object o) { return o == null ? null : String.valueOf(o); }
+
+    private static long num(Object o) {
+        if (o instanceof Number n) return n.longValue();
+        if (o instanceof String s) { try { return Long.parseLong(s.trim()); } catch (NumberFormatException ignored) { return 0L; } }
+        return 0L;
+    }
 
     private static boolean bool(Object o) {
         if (o instanceof Boolean b) return b;

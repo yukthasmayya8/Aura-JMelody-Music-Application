@@ -139,8 +139,13 @@ public class AuraPlayerApp extends Application {
 
         // 2) The ONE shared playback engine + theme controller for the whole app
         LocalLibraryStore libraryStore = new LocalLibraryStore(Path.of("data"));
+        // Item 6: old favourites/history files predate Song.language/occasion —
+        // fill the missing values from the catalogue's own record for the same
+        // id before any service loads them (idempotent; corrupt files untouched).
+        aura.service.LibraryMigration.fillMissingMetadata(libraryStore, allSongs);
         LibraryService libraryService = new LibraryService(libraryStore);
         RecentlyPlayedService historyService = new RecentlyPlayedService(libraryStore, 20);
+        MyMusicService myMusicService = new MyMusicService(libraryStore);
         listeningStats = new aura.store.ListeningStats(Path.of("data"));
         dailyChallenge = new aura.store.DailyChallenge(Path.of("data"));
         moodGarden = new aura.store.MoodGarden(Path.of("data"));
@@ -213,7 +218,8 @@ public class AuraPlayerApp extends Application {
         Runnable[] showCompanion = { () -> { } };
         Runnable[] openRelaxMode = { () -> { } };
         Runnable[] openVisualMode = { () -> { } };
-        LibraryView libraryView = new LibraryView(libraryService, historyService, playbackService, () -> showPlayer[0].run());
+        LibraryView libraryView = new LibraryView(libraryService, historyService, playbackService,
+                myMusicService, () -> showPlayer[0].run());
         MoodJourneyView journeyView = new MoodJourneyView(queue, playbackService, playerView, () -> showPlayer[0].run());
         breathingTimer = new aura.service.BreathingTimer(playbackService, focusTimer);
         galleryView = new aura.ui.GalleryView(galleryStore);
@@ -526,6 +532,19 @@ public class AuraPlayerApp extends Application {
                 showPage.accept(3);
                 relaxView.showSection("unwind");
                 unwindView.openGame(p.substring("--game=".length()));
+            }
+        }
+        // Optional demo launch: --import=<path> runs the real My Music import
+        // pipeline on that file/folder at launch — the exact code path behind
+        // the Import button and drag-and-drop (screenshots/demo script; never
+        // persisted as a setting).
+        for (String p : params) {
+            if (p.startsWith("--import=")) {
+                String raw = p.substring("--import=".length());
+                if (!raw.isBlank()) {
+                    showPage.accept(2);
+                    libraryView.importFromFlag(List.of(java.nio.file.Path.of(raw)));
+                }
             }
         }
         // Optional demo launch: --journey-demo generates a real journey on

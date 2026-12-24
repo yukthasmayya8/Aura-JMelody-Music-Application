@@ -85,6 +85,16 @@ public final class Song {
     /** Optional extension beyond the agreed fields: artwork image path or file:/http(s): URL. */
     private final String artworkPath;
     private final boolean downloadPermitted;
+    /**
+     * Item 6 — optional browsing metadata. All three default to null / 0 and
+     * are absent from pre-Item-6 data files: old JSON loads unchanged, and
+     * {@link aura.service.LibraryMigration} later fills language/occasion from
+     * the catalogue's own record for the same song id (never overwriting a
+     * value that is already stored). {@code durationMillis} is 0 when unknown.
+     */
+    private final String language;
+    private final String occasion;
+    private final long durationMillis;
     private volatile CacheStatus cacheStatus;
 
     private Song(Builder b) {
@@ -102,6 +112,9 @@ public final class Song {
         this.themeKey = b.themeKey;
         this.artworkPath = b.artworkPath;
         this.downloadPermitted = b.downloadPermitted;
+        this.language = b.language;
+        this.occasion = b.occasion;
+        this.durationMillis = b.durationMillis;
         this.cacheStatus = b.cacheStatus == null ? CacheStatus.UNKNOWN : b.cacheStatus;
     }
 
@@ -131,7 +144,32 @@ public final class Song {
     public String getThemeKey() { return themeKey; }
     public String getArtworkPath() { return artworkPath; }
     public boolean isDownloadPermitted() { return downloadPermitted; }
+    public String getLanguage() { return language; }
+    public String getOccasion() { return occasion; }
+    /** Known length in milliseconds; 0 means unknown (never guessed). */
+    public long getDurationMillis() { return durationMillis; }
     public CacheStatus getCacheStatus() { return cacheStatus; }
+
+    /**
+     * Item 6 copy-with: a copy of this song carrying the given browsing
+     * metadata (a null argument keeps the current value). Every other field is
+     * copied verbatim — used by {@code LibraryMigration} when it rewrites old
+     * data files, so no stored field may be lost in the round trip.
+     */
+    public Song withMetadata(String language, String occasion) {
+        String lang = language != null ? language : this.language;
+        String occ = occasion != null ? occasion : this.occasion;
+        if (Objects.equals(lang, this.language) && Objects.equals(occ, this.occasion)) return this;
+        return Song.builder(id, title)
+                .artist(artist).albumOrCollection(albumOrCollection).genre(genre)
+                .moods(moods)
+                .sourceItemId(sourceItemId).sourceFileName(sourceFileName).sourceUrl(sourceUrl)
+                .localCachePath(localCachePath).licenseAttribution(licenseAttribution)
+                .themeKey(themeKey).artworkPath(artworkPath)
+                .downloadPermitted(downloadPermitted).cacheStatus(cacheStatus)
+                .language(lang).occasion(occ).durationMillis(durationMillis)
+                .build();
+    }
 
     /** Updated by AudioCacheService as resolution proceeds. Volatile: set off the FX thread. */
     public void setCacheStatus(CacheStatus cacheStatus) {
@@ -161,7 +199,9 @@ public final class Song {
         private final String id;
         private final String title;
         private String artist, albumOrCollection, genre, sourceItemId, sourceFileName,
-                sourceUrl, localCachePath, licenseAttribution, themeKey, artworkPath;
+                sourceUrl, localCachePath, licenseAttribution, themeKey, artworkPath,
+                language, occasion;
+        private long durationMillis;
         private final List<String> moods = new ArrayList<>();
         private boolean downloadPermitted;
         private CacheStatus cacheStatus;
@@ -181,6 +221,11 @@ public final class Song {
         public Builder artworkPath(String v) { artworkPath = v; return this; }
         public Builder downloadPermitted(boolean v) { downloadPermitted = v; return this; }
         public Builder cacheStatus(CacheStatus v) { cacheStatus = v; return this; }
+        /** Item 6: optional browsing metadata; null keeps "unknown" (never guessed). */
+        public Builder language(String v) { language = v; return this; }
+        public Builder occasion(String v) { occasion = v; return this; }
+        /** Known length in ms; 0 = unknown. */
+        public Builder durationMillis(long v) { durationMillis = Math.max(0, v); return this; }
         public Song build() { return new Song(this); }
     }
 }

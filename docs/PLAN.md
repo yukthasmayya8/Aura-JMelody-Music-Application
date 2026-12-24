@@ -295,6 +295,59 @@ streaks, 41.4 % of pixels apart).
 
 ---
 
+## STEP 6 — Item 6 record: My Music import + language/occasion/artist filters (2026-12-24)
+
+**My Library gained a third tab and real filter chips:** users can now add
+their own audio files (folder button, drag-and-drop, or the demo
+`--import=<path>` flag) and narrow any tab by Language / Occasion / Artist.
+
+| Section | What it really does |
+| --- | --- |
+| `Song` metadata | optional `language`, `occasion`, `durationMillis` (null/0 defaults) — pre-Item-6 JSON files (keys absent) load unchanged; `withMetadata()` copies an existing Song with new values so migration never drops a field |
+| Startup migration | `LibraryMigration.fillMissingMetadata` joins stored favourites/history against the catalogue **by song id** and fills only missing values — idempotent (2nd run changes 0), never overwrites, never touches a corrupt file (preserved byte-for-byte for recovery), unknown ids untouched |
+| Catalogue policy | `DemoCatalog.track()` takes language from source metadata only (English/Apache/Hindi/Kannada, null for instrumentals); occasion is derived and documented: genre contains "Devotional" → Devotional, else mood Calm → Relaxation, else mood Focus → Study/Focus, else null (an editorial filter label, not a factual claim) |
+| Import engine | `MyMusicImport` pure Java: extensions mp3/wav/aac/m4a/aiff/flv/mp4, recursive deterministic collection (sorted, missing paths contribute nothing), `stableId = "local-" + UUID.nameUUIDFromBytes(realPath)` (same file via different path spellings → same id; never collides with catalogue ids), filename-fallback title, plan with per-file skip reasons ("unsupported file type", "already in My Music", "already added in this import"), honest `summary()` → "Added N, skipped M — reasons" |
+| Import service | `MyMusicService` + `data/mymusic.json` through `LocalLibraryStore`; **Remove never deletes the user's file** (test proves the file still exists after removal) |
+| Probe | each planned file is probed with JavaFX `MediaPlayer` **on a daemon worker thread** (off the FX thread, verified): ready/error events drive a bounded latch; title/artist/album come from ID3 tags when present, otherwise the file name — unknown fields stay null/0, never guessed; timeout or error = honest skip, never a fake title. Experiments proved a plain `Media` object never loads (duration stays UNKNOWN even with the toolkit up) and WAV `LIST INFO` tags are not exposed — both findings are encoded in the shipped design and tests |
+| Filter chips | `LibraryChips` pure logic: OR inside a group, AND across groups, empty set = no filter, null/unknown never matches a filtered group; the UI shows a chip group only when the live library (favourites ∪ history ∪ imports) has ≥2 distinct values, drops selections whose value disappeared, and hides one-value groups (a chip that cannot change the list is not shown) |
+| Chip UI | Language / Occasion / Artist rows above the list; selected chip = cyan; count line updates live ("Recently Played (20, 5 shown)") because `applyFilter()` now refreshes count + empty state, not just the lists |
+| My Music tab | honest hint ("Removing a song here only removes it from AURA — the file itself is never deleted"), Import folder… (`DirectoryChooser`), page-level drag-and-drop of files **and** folders, background walk/plan/probe with a real `ProgressIndicator`, cells show duration (`m:ss` from the probe), Play queues the visible list, missing files show "File missing" and disable Play |
+| Demo flag | `--import=<path>` runs the exact same pipeline at launch (screenshots/demo; never persisted) — native dialogs cannot be scripted, the flag exercises the real code path |
+
+**Files:** new `service/MyMusicImport`, `service/LibraryMigration`,
+`service/LibraryChips`, `MyMusicService`, `test/MyMusicTests`;
+modified `model/Song`, `store/SongJson`, `LocalLibraryStore`,
+`service/SongSearch` (haystack += language/occasion),
+`ui/PlayerView` (catalogue policy + 15 track call sites),
+`LibraryView` (3rd tab, chips, import, DnD), `AuraPlayerApp`
+(migration before services, `--import=` flag).
+
+**Verification (2026-12-24):** `mvn clean test` → **249 / 249 green, BUILD
+SUCCESS** (+21 new `MyMusicTests`: old-JSON load, round-trip, migration
+fill/idempotent/field-preservation/corrupt-safe/unknown-id, stableId,
+title fallback, plan skips, summary, recursive collection, chip AND/OR +
+unknown handling, search over language/occasion, store round-trip,
+service dedup + remove-never-deletes, catalogue policy for all 15 tracks,
+and **two real Media probes** — a javax.sound-synthesised WAV's duration and
+an ID3-tagged MP3's title/artist/album, both created off the FX thread with
+`@Timeout`, skipped with a stated reason only if the FX toolkit is
+unavailable); 3 real-window screenshots pixel-verified with PIL:
+
+| Shot | Pixel check |
+| --- | --- |
+| library-chips `--page=library` | ✅ 41 371 chip-fill px in the chips row (Language: Apache/English/Kannada · Occasion: Devotional/Relaxation · Artist: 5 values), 0 cyan px (nothing selected); all three tabs visible; stale favourite shows the honest "Unavailable (not cached / source unavailable)" |
+| library-filter-language (tab + chip clicks) | ✅ Kannada chip cyan (2 519 px vs 0 in the unfiltered shot), count line reads **"Recently Played (20, 5 shown)"**, and the 5 rows are exactly the kannada-krithi-12/13 entries counted in `data/history.json`; 23 760 sampled list px differ from the unfiltered shot |
+| mymusic-import `--import=…\i6-audio` | ✅ yellow status line **"Added 3, skipped 1 — 1 unsupported file type from chosen files"** (556 yellow px vs 9 in shot A); three WAVs listed with probed durations 0:07 / 0:03 / 0:12 matching the generated 7.25 s / 3.5 s / 12.5 s files; `sub\tone-two.wav` found by the recursive walk; `notes.txt` skipped with a reason; honest "Unknown artist" (untagged WAV) |
+| launch logs | ✅ no application exceptions (only benign force-kill Maven errors) |
+
+**Bug found by the screenshots:** the first filter capture showed the
+filtered list but a stale count line (chips called `applyFilter()` only).
+Fixed by extracting `updateCountAndEmptyState()` and calling it from
+`applyFilter()`, so search **and** chips update the count live; the final
+shot above is the re-capture after the fix.
+
+---
+
 ## Data & JSON migration plan (no data loss)
 
 | File | Change |
@@ -327,7 +380,7 @@ streaks, 41.4 % of pixels apart).
 | 5 | ✅ `b7d9442` | Item 5 — Settings: 8-button nav, theme pin ×8, Easy/Kids/Travel modes (PD-only + offline gate), font scale, reduce motion, phone preview (+ 14 tests) |
 | 6 | ✅ `9b6244c` | Item 3 — Mood check-in → Session presets, honest summaries, About disclaimer (+ tests) |
 | 7 | ✅ `f6b8b1b` | Item 4 — 6 ambient Canvas scenes, fullscreen Visual Mode, reduce-motion (+ tests) |
-| 8 | Item 6 | language/artist/occasion on `Song` + migration tests, filter chips, My Music import/DnD |
+| 8 | ✅ this commit | Item 6 — `Song` language/occasion/duration + migration, filter chips, My Music import/DnD (+21 tests) |
 | 9 | Item 9 | class splits, logging, backup/restore, Credits page, Java screenshot tool, jpackage, GitHub Actions |
 | 10 | README | rewrite last: pitch, feature table, who-is-it-for, screenshots, Mermaid, demo, real counts, mobile-readiness (Gluon path, not claimed) |
 | 11 | Item 7 | licence-gated download, Song Card PNG, playlist JSON/M3U (+ policy tests) |

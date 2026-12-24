@@ -48,6 +48,10 @@ public final class SongSearch {
         append(sb, s.getAlbumOrCollection());
         append(sb, s.getGenre());
         append(sb, s.getThemeKey());
+        // Item 6: browsing metadata is searchable too (master prompt: search
+        // by title, artist, album, genre, language, mood).
+        append(sb, s.getLanguage());
+        append(sb, s.getOccasion());
         if (s.getMoods() != null) {
             for (String m : s.getMoods()) append(sb, m);
         }

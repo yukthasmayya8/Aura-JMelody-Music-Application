@@ -36,11 +36,14 @@ public final class LocalLibraryStore {
     private final Path dataDir;
     private final Path favouritesFile;
     private final Path historyFile;
+    private final Path importsFile;
 
     private String favouritesWarning;
     private String historyWarning;
+    private String importsWarning;
     private boolean favouritesCorrupt;
     private boolean historyCorrupt;
+    private boolean importsCorrupt;
 
     public LocalLibraryStore() { this(Path.of("data")); }
 
@@ -48,14 +51,20 @@ public final class LocalLibraryStore {
         this.dataDir = dataDir;
         this.favouritesFile = dataDir.resolve("favourites.json");
         this.historyFile = dataDir.resolve("history.json");
+        this.importsFile = dataDir.resolve("mymusic.json");
     }
 
     public synchronized String getStorageWarning() {
-        if (favouritesWarning != null && historyWarning != null) return favouritesWarning + " " + historyWarning;
-        return favouritesWarning != null ? favouritesWarning : historyWarning;
+        String a = favouritesWarning, b = historyWarning, c = importsWarning;
+        String out = null;
+        if (a != null) out = a;
+        if (b != null) out = out == null ? b : out + " " + b;
+        if (c != null) out = out == null ? c : out + " " + c;
+        return out;
     }
     public synchronized String getFavouritesWarning() { return favouritesWarning; }
     public synchronized String getHistoryWarning() { return historyWarning; }
+    public synchronized String getImportsWarning() { return importsWarning; }
 
     public synchronized List<Song> loadFavourites() {
         favouritesWarning = null; favouritesCorrupt = false;
@@ -128,6 +137,47 @@ public final class LocalLibraryStore {
     }
 
     private static final List<Object> CORRUPT = new ArrayList<>(0);
+
+    // ------------------------------------------------------------------
+    // Item 6 — My Music (the user's own imported files). Same contract as
+    // favourites: plain array of song objects, atomic write, a corrupt file
+    // is never overwritten (save refuses while the corrupt flag is set).
+    // ------------------------------------------------------------------
+
+    public synchronized List<Song> loadImports() {
+        importsWarning = null; importsCorrupt = false;
+        List<Object> arr = readArrayFile(importsFile);
+        if (arr == null) return new ArrayList<>();
+        if (arr == CORRUPT) {
+            importsCorrupt = true;
+            importsWarning = "My Music data could not be read (" + importsFile.getFileName() + "). The original file was kept for recovery.";
+            return new ArrayList<>();
+        }
+        List<Song> out = new ArrayList<>();
+        for (Object o : arr) {
+            Song s = songFromJson(o);
+            if (s != null && s.getId() != null && !s.getId().isBlank()) out.add(s);
+        }
+        return out;
+    }
+
+    public synchronized boolean saveImports(List<Song> imports) {
+        if (importsCorrupt) {
+            importsWarning = "My Music was not saved because the existing data file is unreadable. The original file was preserved for recovery: " + importsFile.getFileName();
+            return false;
+        }
+        try {
+            ensureDataDir();
+            List<Object> arr = new ArrayList<>();
+            for (Song s : imports) arr.add(songToJson(s));
+            writeJsonAtomically(importsFile, arr);
+            importsWarning = null;
+            return true;
+        } catch (Exception e) {
+            importsWarning = "Could not save My Music: " + safeMessage(e);
+            return false;
+        }
+    }
 
     private List<Object> readArrayFile(Path file) {
         try {
