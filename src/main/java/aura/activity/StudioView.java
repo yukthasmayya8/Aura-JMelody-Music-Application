@@ -161,6 +161,9 @@ public class StudioView extends VBox {
         sketchCanvas.setOnMousePressed(e -> {
             sketching = true;
             livePoints.clear();
+            // Seed the stroke with the press point: without it the first drag
+            // would read livePoints.get(-1) (empty list) and throw.
+            livePoints.add(new double[]{e.getX(), e.getY()});
             shapeStartX = e.getX();
             shapeStartY = e.getY();
             renderSketch(previewOp(e.getX(), e.getY()));
@@ -170,9 +173,11 @@ public class StudioView extends VBox {
             if (isShapeTool()) {
                 renderSketch(previewOp(e.getX(), e.getY()));
             } else {
-                double[] last = livePoints.get(livePoints.size() - 1);
-                if (Math.hypot(e.getX() - last[0], e.getY() - last[1]) >= 1.5) {
-                    livePoints.add(new double[]{e.getX(), e.getY()});
+                if (!livePoints.isEmpty()) {
+                    double[] last = livePoints.get(livePoints.size() - 1);
+                    if (Math.hypot(e.getX() - last[0], e.getY() - last[1]) >= 1.5) {
+                        livePoints.add(new double[]{e.getX(), e.getY()});
+                    }
                 }
                 renderSketch(previewOp(e.getX(), e.getY()));
             }

@@ -285,6 +285,11 @@ copy); 5 real-window screenshots pixel-verified:
 | 11 | Item 7 | licence-gated download, Song Card PNG, playlist JSON/M3U (+ policy tests) |
 | 12 | Item 8 | Draw Along 2.0: 6+ lessons, demo pen, thumbnails, ghost guide, difficulties |
 
+Extra (not a plan row): a local run on 2026-12-24 found Sketch Studio's
+freehand stroke crashing on the first drag (`livePoints.get(-1)` — the press
+handler cleared the list without seeding it); fixed and covered by the green
+suite in its own signed commit.
+
 ## Risks & mitigations
 
 - **One shared `PlaybackService`** — dock, scenes, breathing and wind-down only
