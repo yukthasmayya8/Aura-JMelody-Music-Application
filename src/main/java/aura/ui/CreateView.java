@@ -76,8 +76,8 @@ public class CreateView extends VBox {
     private void styleChip(Button b, boolean selected) {
         b.setFont(Font.font("Segoe UI", FontWeight.BOLD, 13));
         b.setStyle("-fx-background-radius: 14; -fx-padding: 8 15 8 15; -fx-cursor: hand;"
-                + " -fx-background-color: " + (selected ? "#22d3ee" : "rgba(255,255,255,0.12)") + ";"
-                + " -fx-text-fill: " + (selected ? "#0b1026" : "#e2e8f0") + ";");
+                + " -fx-background-color: " + (selected ? "#a78bfa" : "rgba(255,255,255,0.12)") + ";"
+                + " -fx-text-fill: " + (selected ? "#120d22" : "#e2e8f0") + ";");
     }
 
     /**
@@ -112,3 +112,4 @@ public class CreateView extends VBox {
         studio.stopActivities();
     }
 }
+

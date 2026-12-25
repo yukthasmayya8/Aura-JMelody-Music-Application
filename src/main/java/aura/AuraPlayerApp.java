@@ -91,7 +91,7 @@ public class AuraPlayerApp extends Application {
 
     /** Phone preview (Settings): a phone-sized frame around the pages area. */
     private static final String PHONE_FRAME =
-            "-fx-background-color: #0b1026; -fx-border-color: #22d3ee; -fx-border-width: 2;"
+            "-fx-background-color: #120d22; -fx-border-color: #a78bfa; -fx-border-width: 2;"
             + " -fx-border-radius: 18; -fx-background-radius: 18;";
     private static final String PHONE_BACKDROP = "-fx-background-color: #04060f;";
 
@@ -406,13 +406,16 @@ public class AuraPlayerApp extends Application {
             // Easy Mode (Settings) makes every nav target bigger; the styles
             // are re-applied on every navigation, so the change is instant.
             boolean easy = aura.store.SettingsStore.MODE_EASY.equals(settings.getMode());
-            String pad = easy ? "14 16 14 16" : "10 14 10 14";
-            String size = easy ? "-fx-font-size: 15;" : "";
+            String pad = easy ? "14 16 14 16" : "11 14 11 14";
+            String size = easy ? "-fx-font-size: 15px;" : "-fx-font-size: 13px;";
             for (int i = 0; i < navButtons.length; i++) {
                 boolean active = i == idx;
                 navButtons[i].setStyle("-fx-font-weight: bold; -fx-background-radius: 12; -fx-padding: " + pad + ";"
-                        + "-fx-background-color: " + (active ? "#22d3ee" : "rgba(255,255,255,0.10)") + ";"
-                        + "-fx-text-fill: " + (active ? "#0b1026" : "#e2e8f0") + ";" + size + " -fx-cursor: hand;");
+                        + "-fx-background-color: " + (active ? "linear-gradient(to right, #7c5cff, #a78bfa)" : "transparent") + ";"
+                        + "-fx-text-fill: " + (active ? "white" : "#d8d1ea") + ";"
+                        + "-fx-border-color: " + (active ? "rgba(196,181,253,0.55)" : "transparent") + ";"
+                        + "-fx-border-radius: 12; -fx-border-width: 1;"
+                        + "-fx-alignment: CENTER_LEFT;" + size + " -fx-cursor: hand;");
             }
             if (idx == 0) {
                 homeView.refreshStretch();
@@ -559,17 +562,59 @@ public class AuraPlayerApp extends Application {
         }
 
         Label logo = new Label("AURA");
-        logo.setFont(Font.font("Segoe UI", javafx.scene.text.FontWeight.EXTRA_BOLD, 26));
-        logo.setTextFill(Color.web("#22d3ee"));
-        Label logoSub = new Label("Your Personal Soundspace");
-        logoSub.setFont(Font.font("Segoe UI", 11));
-        logoSub.setTextFill(Color.web("#94a3b8"));
-        VBox sidebar = new VBox(10, logo, logoSub, homeBtn, playerBtn, libraryBtn, relaxBtn,
-                createBtn, companionBtn, insightsBtn, settingsBtn);
-        sidebar.setPrefWidth(190);
-        sidebar.setPadding(new Insets(20, 16, 16, 16));
-        sidebar.setStyle("-fx-background-color: rgba(255,255,255,0.04);"
-                + "-fx-border-color: rgba(255,255,255,0.10); -fx-border-width: 0 1 0 0;");
+        logo.setFont(Font.font("Segoe UI", javafx.scene.text.FontWeight.EXTRA_BOLD, 30));
+        logo.setTextFill(Color.web("#c4b5fd"));
+        Label logoSub = new Label("Your Music. Your Space.");
+        logoSub.setFont(Font.font("Segoe UI", javafx.scene.text.FontWeight.SEMI_BOLD, 11));
+        logoSub.setTextFill(Color.web("#a89bc4"));
+        VBox brand = new VBox(4, logo, logoSub);
+        brand.setPadding(new Insets(6, 6, 18, 6));
+
+        // Nav labels with icons (music-app style, grouped)
+        homeBtn.setText("\u2302  Home");
+        playerBtn.setText("\u266B  Now Playing");
+        libraryBtn.setText("\u2630  My Library");
+        relaxBtn.setText("\u25CC  Relax");
+        createBtn.setText("\u270E  Create");
+        companionBtn.setText("\u25CE  Companion");
+        insightsBtn.setText("\u266A  Insights");
+        settingsBtn.setText("\u2699  Settings");
+
+        Label navMain = new Label("MENU");
+        navMain.setFont(Font.font("Segoe UI", javafx.scene.text.FontWeight.BOLD, 10));
+        navMain.setTextFill(Color.web("#8f84ad"));
+        navMain.setPadding(new Insets(6, 0, 4, 8));
+        Label navMore = new Label("MORE");
+        navMore.setFont(Font.font("Segoe UI", javafx.scene.text.FontWeight.BOLD, 10));
+        navMore.setTextFill(Color.web("#8f84ad"));
+        navMore.setPadding(new Insets(10, 0, 4, 8));
+
+        for (Button b : navButtons) {
+            b.setMaxWidth(Double.MAX_VALUE);
+            b.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+            b.setFont(Font.font("Segoe UI", javafx.scene.text.FontWeight.SEMI_BOLD, 13));
+        }
+
+        javafx.scene.layout.Region navSpacer = new javafx.scene.layout.Region();
+        VBox.setVgrow(navSpacer, Priority.ALWAYS);
+
+        Label tip = new Label("Music keeps playing\nwhile you explore.");
+        tip.setFont(Font.font("Segoe UI", 11));
+        tip.setTextFill(Color.web("#a89bc4"));
+        tip.setWrapText(true);
+        VBox tipBox = new VBox(tip);
+        tipBox.setPadding(new Insets(12));
+        tipBox.setStyle("-fx-background-color: rgba(167,139,250,0.10); -fx-background-radius: 12;"
+                + " -fx-border-color: rgba(167,139,250,0.18); -fx-border-radius: 12;");
+
+        VBox sidebar = new VBox(6, brand, navMain, homeBtn, playerBtn, libraryBtn, relaxBtn,
+                new javafx.scene.layout.Region() {{ setMinHeight(4); }}, navMore, createBtn, companionBtn, insightsBtn, settingsBtn,
+                navSpacer, tipBox);
+        sidebar.setPrefWidth(220);
+        sidebar.setMinWidth(220);
+        sidebar.setPadding(new Insets(22, 14, 18, 14));
+        sidebar.setStyle("-fx-background-color: linear-gradient(to bottom, #1a1430, #120d22);"
+                + " -fx-border-color: rgba(167,139,250,0.16); -fx-border-width: 0 1 0 0;");
 
         BorderPane root = new BorderPane();
         root.setLeft(sidebar);
@@ -579,28 +624,33 @@ public class AuraPlayerApp extends Application {
         root.setCenter(centerWrap);
 
         // ---- Mini-player: compact transport visible on every page ----
-        Label miniTitle = new Label("Nothing playing — choose a song to start");
-        miniTitle.setMaxWidth(320);
+        Label miniTitle = new Label("Nothing playing ? choose a song to start");
+        miniTitle.setMaxWidth(360);
         miniTitle.setFont(Font.font("Segoe UI", FontWeight.SEMI_BOLD, 13));
-        miniTitle.setTextFill(Color.web("#e2e8f0"));
+        miniTitle.setTextFill(Color.web("#f3eeff"));
         miniTitle.setOnMouseClicked(e -> showPlayer[0].run());
-        Button miniPrev = new Button("⏮");
-        Button miniPlay = new Button("▶");
-        Button miniNext = new Button("⏭");
+        Button miniPrev = new Button("?");
+        Button miniPlay = new Button("?");
+        Button miniNext = new Button("?");
         javafx.scene.control.ProgressBar miniProgress = new javafx.scene.control.ProgressBar(0);
-        miniProgress.setPrefWidth(240);
+        miniProgress.setPrefWidth(260);
+        miniProgress.setStyle("-fx-accent: #a78bfa;");
         Label miniTime = new Label("0:00 / 0:00");
         miniTime.setFont(Font.font("Segoe UI", 12));
-        miniTime.setTextFill(Color.web("#94a3b8"));
-        String miniBtnStyle = "-fx-background-color: rgba(255,255,255,0.12); -fx-text-fill: #e2e8f0;"
-                + " -fx-background-radius: 18; -fx-cursor: hand; -fx-font-size: 13; -fx-padding: 4 12 4 12;";
+        miniTime.setTextFill(Color.web("#b8a9d8"));
+        String miniBtnStyle = "-fx-background-color: rgba(167,139,250,0.16); -fx-text-fill: #f3eeff;"
+                + " -fx-background-radius: 18; -fx-border-radius: 18; -fx-border-color: rgba(167,139,250,0.28);"
+                + " -fx-cursor: hand; -fx-font-size: 13; -fx-padding: 6 14 6 14;";
         for (Button b : new Button[]{miniPrev, miniPlay, miniNext}) b.setStyle(miniBtnStyle);
         miniPlay.setMinWidth(74);
-        HBox mini = new HBox(10, miniTitle, miniPrev, miniPlay, miniNext, miniProgress, miniTime);
+        miniPlay.setStyle("-fx-background-color: linear-gradient(to right, #7c5cff, #a78bfa); -fx-text-fill: white;"
+                + " -fx-background-radius: 18; -fx-border-radius: 18; -fx-border-color: rgba(196,181,253,0.45);"
+                + " -fx-cursor: hand; -fx-font-size: 13; -fx-padding: 6 18 6 18; -fx-font-weight: bold;");
+        HBox mini = new HBox(12, miniTitle, miniPrev, miniPlay, miniNext, miniProgress, miniTime);
         mini.setAlignment(javafx.geometry.Pos.CENTER);
-        mini.setPadding(new Insets(8, 16, 6, 16));
-        mini.setStyle("-fx-background-color: rgba(255,255,255,0.05);"
-                + " -fx-border-color: rgba(255,255,255,0.12); -fx-border-width: 1 0 0 0;");
+        mini.setPadding(new Insets(10, 18, 10, 18));
+        mini.setStyle("-fx-background-color: linear-gradient(to right, #1a1430, #17122a);"
+                + " -fx-border-color: rgba(167,139,250,0.22); -fx-border-width: 1 0 0 0;");
         HBox.setHgrow(miniTitle, Priority.ALWAYS);
         miniPrev.setOnAction(e -> playbackService.prev());
         miniNext.setOnAction(e -> playbackService.next());
@@ -622,15 +672,15 @@ public class AuraPlayerApp extends Application {
         playbackService.currentTimeProperty().addListener((obs, o, n) -> updateMiniProgress.run());
         playbackService.durationProperty().addListener((obs, o, n) -> updateMiniProgress.run());
 
-        Label footer = new Label("JavaFX MediaPlayer - Real playback - Playback-synchronised themes");
+        Label footer = new Label("AURA  •  Your Music. Your Space. Your Experience.");
         footer.setFont(Font.font("Segoe UI", 11));
-        footer.setTextFill(Color.web("#94a3b8"));
+        footer.setTextFill(Color.web("#b8a9d8"));
         footer.setAlignment(javafx.geometry.Pos.CENTER);
         VBox footerBox = new VBox(footer);
         footerBox.setAlignment(javafx.geometry.Pos.CENTER);
         footerBox.setPadding(new Insets(2, 0, 8, 0));
         root.setBottom(new VBox(mini, footerBox));
-        root.setStyle("-fx-background-color: #0b1026;");
+        root.setStyle("-fx-background-color: linear-gradient(to bottom, #120d22, #0b0816);");
 
         // ---- Near-black Relax mode: full-window overlay above everything ----
         relaxOverlay = new aura.ui.RelaxOverlay(playbackService, breathingTimer);
@@ -645,7 +695,8 @@ public class AuraPlayerApp extends Application {
         javafx.scene.layout.StackPane appRoot =
                 new javafx.scene.layout.StackPane(root, relaxOverlay, visualMode);
 
-        Scene scene = new Scene(appRoot, 1060, 740);
+        Scene scene = new Scene(appRoot, 1180, 760);
+        appRoot.setStyle("-fx-background-color: #0b0816;");
         // --relaxmode: the scene exists now, so the overlay can register its
         // Esc filter and open (deferred from the flag loop above).
         if (relaxModeRequested[0]) relaxOverlay.show();
@@ -750,7 +801,7 @@ public class AuraPlayerApp extends Application {
             studioView.redoSketch();
         });
         stage.setScene(scene);
-        stage.setTitle("AURA — Your Personal Soundspace");
+        stage.setTitle("AURA — Your Music. Your Space.");
         stage.setMinWidth(860);
         stage.setMinHeight(620);
         stage.centerOnScreen();
@@ -908,3 +959,7 @@ public class AuraPlayerApp extends Application {
         launch(args);
     }
 }
+
+
+
+

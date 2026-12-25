@@ -187,7 +187,7 @@ public final class LibraryView extends BorderPane {
         setTop(top);
         setCenter(center);
         setPadding(new Insets(4));
-        setStyle("-fx-background-color: #0b1026;");
+        setStyle("-fx-background-color: #120d22;");
 
         // Drag-and-drop import (files or whole folders) anywhere on the page.
         setOnDragOver(e -> {
@@ -605,7 +605,7 @@ public final class LibraryView extends BorderPane {
         String base = "-fx-background-radius: 14; -fx-border-radius: 14; -fx-border-color: transparent;"
                 + " -fx-padding: 4 12 4 12;";
         chip.setStyle(chip.isSelected()
-                ? "-fx-background-color: #22d3ee; -fx-text-fill: #0b1026; -fx-font-weight: bold; " + base
+                ? "-fx-background-color: #a78bfa; -fx-text-fill: #120d22; -fx-font-weight: bold; " + base
                 : "-fx-background-color: rgba(255,255,255,0.12); -fx-text-fill: #e2e8f0; " + base);
     }
 
@@ -802,3 +802,4 @@ public final class LibraryView extends BorderPane {
     }
     private static String messageOrDefault(String msg, String fallback) { return (msg == null || msg.isBlank()) ? fallback : msg; }
 }
+

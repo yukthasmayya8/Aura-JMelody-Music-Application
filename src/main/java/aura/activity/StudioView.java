@@ -336,8 +336,8 @@ public class StudioView extends VBox {
 
     private void styleToolButton(Button b, boolean selected) {
         b.setStyle("-fx-background-radius: 10; -fx-padding: 6 10 6 10; -fx-cursor: hand;"
-                + "-fx-background-color: " + (selected ? "#22d3ee" : "rgba(255,255,255,0.12)") + ";"
-                + "-fx-text-fill: " + (selected ? "#0b1026" : "#e2e8f0") + ";"
+                + "-fx-background-color: " + (selected ? "#a78bfa" : "rgba(255,255,255,0.12)") + ";"
+                + "-fx-text-fill: " + (selected ? "#120d22" : "#e2e8f0") + ";"
                 + (selected ? "-fx-font-weight: bold;" : ""));
     }
 
@@ -653,7 +653,7 @@ public class StudioView extends VBox {
 
         Button scoreBtn = new Button("Score my trace");
         scoreBtn.setFont(Font.font("Segoe UI", FontWeight.BOLD, 13));
-        scoreBtn.setStyle("-fx-background-color: #22d3ee; -fx-text-fill: #0b1026; -fx-background-radius: 12;"
+        scoreBtn.setStyle("-fx-background-color: #a78bfa; -fx-text-fill: #120d22; -fx-background-radius: 12;"
                 + " -fx-padding: 7 14 7 14; -fx-cursor: hand; -fx-font-weight: bold;");
         scoreBtn.setOnAction(e -> scoreAlongTrace());
 
@@ -724,7 +724,7 @@ public class StudioView extends VBox {
         var gc = thumb.getGraphicsContext2D();
         gc.clearRect(0, 0, 112, 64);
         Theme th = themeController.getCurrentTheme();
-        Color accent = th == null ? Color.web("#22d3ee") : th.getAccentColor();
+        Color accent = th == null ? Color.web("#a78bfa") : th.getAccentColor();
         List<double[]> pts = lesson.path().scaled(112, 64);
         double[][] a = toArrays(pts);
         gc.save();
@@ -749,14 +749,14 @@ public class StudioView extends VBox {
         card.setStyle("-fx-background-radius: 10; -fx-border-radius: 10; -fx-border-width: 2;"
                 + " -fx-cursor: hand;"
                 + " -fx-background-color: " + (selected ? "rgba(34,211,238,0.22)" : "rgba(255,255,255,0.06)") + ";"
-                + " -fx-border-color: " + (selected ? "#22d3ee" : "rgba(255,255,255,0.18)") + ";");
+                + " -fx-border-color: " + (selected ? "#a78bfa" : "rgba(255,255,255,0.18)") + ";");
     }
 
     private static void styleAlongButton(Button b, boolean selected) {
         b.setFont(Font.font("Segoe UI", FontWeight.BOLD, 12));
         b.setStyle("-fx-background-radius: 10; -fx-padding: 7 12 7 12; -fx-cursor: hand;"
-                + "-fx-background-color: " + (selected ? "#22d3ee" : "rgba(255,255,255,0.12)") + ";"
-                + "-fx-text-fill: " + (selected ? "#0b1026" : "#e2e8f0") + ";"
+                + "-fx-background-color: " + (selected ? "#a78bfa" : "rgba(255,255,255,0.12)") + ";"
+                + "-fx-text-fill: " + (selected ? "#120d22" : "#e2e8f0") + ";"
                 + (selected ? "-fx-font-weight: bold;" : ""));
     }
 
@@ -777,7 +777,7 @@ public class StudioView extends VBox {
         var gc = alongCanvas.getGraphicsContext2D();
         gc.clearRect(0, 0, w, h);
         Theme th = themeController.getCurrentTheme();
-        Color accent = th == null ? Color.web("#22d3ee") : th.getAccentColor();
+        Color accent = th == null ? Color.web("#a78bfa") : th.getAccentColor();
 
         List<double[]> guidePts = alongGuide.scaled(w, h);
         if (alongGuideMode.visible()) {
@@ -963,3 +963,4 @@ public class StudioView extends VBox {
         return doc.getRGB(0, 0, w, h, null, 0, w);
     }
 }
+

@@ -286,7 +286,7 @@ public class HomeView extends VBox {
         }
         stretchSlider = new Slider(0, 1, 0.35);
         stretchSlider.setPrefWidth(320);
-        stretchSlider.setStyle("-fx-accent: #22d3ee;");
+        stretchSlider.setStyle("-fx-accent: #a78bfa;");
         stretchSlider.valueProperty().addListener((obs, o, n) -> refreshStretch());
         HBox sliderRow = new HBox(10, familiar, stretchSlider, surprise);
         sliderRow.setAlignment(Pos.CENTER_LEFT);
@@ -336,8 +336,8 @@ public class HomeView extends VBox {
         Button b = new Button(text);
         b.setFont(Font.font("Segoe UI", FontWeight.BOLD, 13));
         b.setStyle("-fx-background-radius: 14; -fx-padding: 10 18 10 18; -fx-cursor: hand;"
-                + "-fx-background-color: " + (primary ? "#22d3ee" : "rgba(255,255,255,0.12)") + ";"
-                + "-fx-text-fill: " + (primary ? "#0b1026" : "#e2e8f0") + ";");
+                + "-fx-background-color: " + (primary ? "#a78bfa" : "rgba(255,255,255,0.12)") + ";"
+                + "-fx-text-fill: " + (primary ? "#120d22" : "#e2e8f0") + ";");
         return b;
     }
 
@@ -355,8 +355,8 @@ public class HomeView extends VBox {
             if (!(n instanceof Button b)) continue;
             boolean active = b.getText().equals(selectedMood);
             b.setStyle("-fx-background-radius: 14; -fx-padding: 10 18 10 18; -fx-cursor: hand;"
-                    + "-fx-background-color: " + (active ? "#22d3ee" : "rgba(255,255,255,0.12)") + ";"
-                    + "-fx-text-fill: " + (active ? "#0b1026" : "#e2e8f0") + ";");
+                    + "-fx-background-color: " + (active ? "#a78bfa" : "rgba(255,255,255,0.12)") + ";"
+                    + "-fx-text-fill: " + (active ? "#120d22" : "#e2e8f0") + ";");
         }
     }
 
@@ -382,7 +382,7 @@ public class HomeView extends VBox {
         title.setTextFill(Color.WHITE);
         Label blocks = new Label(p.studyMin() + " min study · " + p.breakMin() + " min break");
         blocks.setFont(Font.font("Segoe UI", FontWeight.BOLD, 12));
-        blocks.setTextFill(Color.web("#22d3ee"));
+        blocks.setTextFill(Color.web("#a78bfa"));
         Label reason = new Label(p.reason());
         reason.setFont(Font.font("Segoe UI", 11.5));
         reason.setTextFill(Color.web("#a5b4fc"));
@@ -463,7 +463,7 @@ public class HomeView extends VBox {
     private VBox songCard(Song song) {
         Label note = new Label("♪");
         note.setFont(Font.font("Segoe UI", 34));
-        note.setTextFill(Color.web("#22d3ee"));
+        note.setTextFill(Color.web("#a78bfa"));
         Label title = new Label(song.getTitle() == null ? "(untitled)" : song.getTitle());
         title.setFont(Font.font("Segoe UI", FontWeight.BOLD, 15));
         title.setTextFill(Color.WHITE);
@@ -507,3 +507,4 @@ public class HomeView extends VBox {
         showPlayer.run();
     }
 }
+

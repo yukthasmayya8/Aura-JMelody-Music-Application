@@ -24,22 +24,22 @@ public final class AmbientScenes {
     public static final List<Scene> ALL = List.of(
             new Scene("aurora", "Aurora Drift",
                     "Slow ribbons of light drift across a night sky.",
-                    List.of("#0b1026", "#22d3ee", "#34d399", "#818cf8"), 5, 0.30, 1101L),
+                    List.of("#120d22", "#a78bfa", "#34d399", "#818cf8"), 5, 0.30, 1101L),
             new Scene("rain", "Rain on Glass",
                     "Streaks fall steadily down the pane.",
-                    List.of("#0b1026", "#38bdf8", "#7dd3fc", "#e0f2fe"), 90, 1.60, 2202L),
+                    List.of("#120d22", "#38bdf8", "#7dd3fc", "#e0f2fe"), 90, 1.60, 2202L),
             new Scene("ocean", "Ocean Swell",
                     "Layered waves roll and settle.",
-                    List.of("#0b1026", "#0ea5e9", "#22d3ee", "#a5f3fc"), 4, 0.55, 3303L),
+                    List.of("#120d22", "#0ea5e9", "#a78bfa", "#a5f3fc"), 4, 0.55, 3303L),
             new Scene("stars", "Starfield",
                     "Quiet stars twinkle and drift.",
-                    List.of("#0b1026", "#e2e8f0", "#c7d2fe", "#f8fafc"), 120, 0.20, 4404L),
+                    List.of("#120d22", "#e2e8f0", "#c7d2fe", "#f8fafc"), 120, 0.20, 4404L),
             new Scene("embers", "Ember Drift",
                     "Warm motes rise and sway.",
-                    List.of("#0b1026", "#f59e0b", "#fbbf24", "#fde68a"), 60, 0.80, 5505L),
+                    List.of("#120d22", "#f59e0b", "#fbbf24", "#fde68a"), 60, 0.80, 5505L),
             new Scene("mist", "Morning Mist",
                     "Soft grey clouds slide past each other.",
-                    List.of("#0b1026", "#64748b", "#94a3b8", "#cbd5e1"), 12, 0.15, 6606L));
+                    List.of("#120d22", "#64748b", "#94a3b8", "#cbd5e1"), 12, 0.15, 6606L));
 
     /** The six scenes in picker order. */
     public static List<Scene> all() {
@@ -110,3 +110,4 @@ public final class AmbientScenes {
         return f < 0 ? f + 1 : f;
     }
 }
+

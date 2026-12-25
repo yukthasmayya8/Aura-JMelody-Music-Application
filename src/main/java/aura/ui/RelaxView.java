@@ -124,7 +124,7 @@ public class RelaxView extends VBox {
         intro.setMaxWidth(820);
 
         Button relaxModeBtn = new Button("◐ Near-black Relax mode");
-        relaxModeBtn.setStyle("-fx-background-color: #22d3ee; -fx-text-fill: #0b1026;"
+        relaxModeBtn.setStyle("-fx-background-color: #a78bfa; -fx-text-fill: #120d22;"
                 + " -fx-background-radius: 12; -fx-font-weight: bold; -fx-padding: 8 16 8 16; -fx-cursor: hand;");
         relaxModeBtn.setOnAction(e -> openRelaxMode.run());
 
@@ -163,8 +163,8 @@ public class RelaxView extends VBox {
     private void styleChip(Button b, boolean selected) {
         b.setFont(Font.font("Segoe UI", FontWeight.BOLD, 13));
         b.setStyle("-fx-background-radius: 14; -fx-padding: 8 15 8 15; -fx-cursor: hand;"
-                + " -fx-background-color: " + (selected ? "#22d3ee" : "rgba(255,255,255,0.12)") + ";"
-                + " -fx-text-fill: " + (selected ? "#0b1026" : "#e2e8f0") + ";");
+                + " -fx-background-color: " + (selected ? "#a78bfa" : "rgba(255,255,255,0.12)") + ";"
+                + " -fx-text-fill: " + (selected ? "#120d22" : "#e2e8f0") + ";");
     }
 
     private static Label sectionTitle(String text) {
@@ -410,8 +410,8 @@ public class RelaxView extends VBox {
         for (int i = 1; i < 5; i++) g.strokeLine(0, i * h / 5.0, w, i * h / 5.0);
 
         for (StressBusterGame.Bubble b : stressGame.bubbles()) {
-            g.setFill(Color.web("#22d3ee", 0.28));
-            g.setStroke(Color.web("#67e8f9", 0.9));
+            g.setFill(Color.web("#a78bfa", 0.28));
+            g.setStroke(Color.web("#c4b5fd", 0.9));
             g.setLineWidth(2);
             g.fillOval(b.x() - b.radius(), b.y() - b.radius(), b.radius() * 2, b.radius() * 2);
             g.strokeOval(b.x() - b.radius(), b.y() - b.radius(), b.radius() * 2, b.radius() * 2);
@@ -458,7 +458,7 @@ public class RelaxView extends VBox {
         backdrop.setMaxWidth(900);
 
         Button visualBtn = new Button("▣ Open Visual Mode (fullscreen)");
-        visualBtn.setStyle("-fx-background-color: #22d3ee; -fx-text-fill: #0b1026;"
+        visualBtn.setStyle("-fx-background-color: #a78bfa; -fx-text-fill: #120d22;"
                 + " -fx-background-radius: 12; -fx-font-weight: bold; -fx-padding: 8 16 8 16; -fx-cursor: hand;");
         visualBtn.setOnAction(e -> openVisualMode.run());
 
@@ -592,3 +592,4 @@ public class RelaxView extends VBox {
         }
     }
 }
+

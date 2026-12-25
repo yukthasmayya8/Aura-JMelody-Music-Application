@@ -100,7 +100,7 @@ public final class CompanionDock {
     private VBox buildRoot() {
         Label header = new Label("AURA Companion");
         header.setFont(Font.font("Segoe UI", FontWeight.EXTRA_BOLD, 14));
-        header.setTextFill(Color.web("#22d3ee"));
+        header.setTextFill(Color.web("#a78bfa"));
         Button hideBtn = new Button("Hide");
         hideBtn.setStyle(BTN);
         hideBtn.setOnAction(e -> hide());
@@ -350,3 +350,4 @@ public final class CompanionDock {
     /** Hide for good; called when the app window closes. */
     public void dispose() { stage.hide(); }
 }
+

@@ -132,7 +132,7 @@ public class ListeningView extends VBox {
             bar.setPrefWidth(46);
             bar.setPrefHeight(6 + Math.round(84.0 * mins[i] / max));
             bar.setMinHeight(bar.getPrefHeight());
-            bar.setStyle("-fx-background-color: " + (mins[i] > 0 ? "#22d3ee" : "rgba(255,255,255,0.12)")
+            bar.setStyle("-fx-background-color: " + (mins[i] > 0 ? "#a78bfa" : "rgba(255,255,255,0.12)")
                     + "; -fx-background-radius: 6;");
             Label day = new Label(days[i].getDayOfWeek().toString().substring(0, 3));
             day.setFont(Font.font("Segoe UI", FontWeight.BOLD, 10));
@@ -182,11 +182,11 @@ public class ListeningView extends VBox {
         javafx.scene.control.ProgressBar bar = new javafx.scene.control.ProgressBar(
                 task.target() <= 0 ? 0 : Math.min(1.0, progress / (double) task.target()));
         bar.setPrefWidth(420);
-        bar.setStyle("-fx-accent: #22d3ee;");
+        bar.setStyle("-fx-accent: #a78bfa;");
 
         Label count = new Label(progress + " / " + task.target());
         count.setFont(Font.font("Segoe UI", FontWeight.BOLD, 13));
-        count.setTextFill(Color.web("#22d3ee"));
+        count.setTextFill(Color.web("#a78bfa"));
 
         HBox progressRow = new HBox(10, bar, count);
         progressRow.setAlignment(Pos.CENTER_LEFT);
@@ -220,8 +220,8 @@ public class ListeningView extends VBox {
             chip.setFont(Font.font("Segoe UI", FontWeight.BOLD, 12));
             chip.setPadding(new Insets(5, 12, 5, 12));
             chip.setStyle("-fx-background-radius: 14;"
-                    + "-fx-background-color: " + (badge.earned() ? "#22d3ee" : "rgba(255,255,255,0.10)") + ";"
-                    + "-fx-text-fill: " + (badge.earned() ? "#0b1026" : "#94a3b8") + ";");
+                    + "-fx-background-color: " + (badge.earned() ? "#a78bfa" : "rgba(255,255,255,0.10)") + ";"
+                    + "-fx-text-fill: " + (badge.earned() ? "#120d22" : "#94a3b8") + ";");
             badgeRow.getChildren().add(chip);
         }
     }
@@ -253,13 +253,13 @@ public class ListeningView extends VBox {
         Region fill = new Region();
         fill.setPrefWidth(Math.max(6, Math.round(300.0 * value / topValue)));
         fill.setMaxHeight(10);
-        fill.setStyle("-fx-background-color: #22d3ee; -fx-background-radius: 5;");
+        fill.setStyle("-fx-background-color: #a78bfa; -fx-background-radius: 5;");
         javafx.scene.layout.StackPane trackPane = new javafx.scene.layout.StackPane(track, fill);
         trackPane.setAlignment(Pos.CENTER_LEFT);
         trackPane.setPrefWidth(300);
         Label count = new Label(String.valueOf(value));
         count.setFont(Font.font("Segoe UI", FontWeight.BOLD, 13));
-        count.setTextFill(Color.web("#22d3ee"));
+        count.setTextFill(Color.web("#a78bfa"));
         count.setPrefWidth(40);
         HBox row = new HBox(10, name, trackPane, count);
         row.setAlignment(Pos.CENTER_LEFT);
@@ -288,3 +288,4 @@ public class ListeningView extends VBox {
         return Character.toUpperCase(t.charAt(0)) + t.substring(1);
     }
 }
+

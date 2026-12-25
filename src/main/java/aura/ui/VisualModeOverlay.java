@@ -234,7 +234,8 @@ public class VisualModeOverlay extends StackPane {
 
     private static String sceneChipStyle(boolean selected) {
         return "-fx-background-radius: 14; -fx-padding: 7 14 7 14; -fx-cursor: hand;"
-                + " -fx-background-color: " + (selected ? "#22d3ee" : "rgba(255,255,255,0.14)") + ";"
-                + " -fx-text-fill: " + (selected ? "#0b1026" : "#e2e8f0") + ";";
+                + " -fx-background-color: " + (selected ? "#a78bfa" : "rgba(255,255,255,0.14)") + ";"
+                + " -fx-text-fill: " + (selected ? "#120d22" : "#e2e8f0") + ";";
     }
 }
+

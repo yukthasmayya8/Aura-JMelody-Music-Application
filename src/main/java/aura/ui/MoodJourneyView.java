@@ -109,7 +109,7 @@ public class MoodJourneyView extends VBox {
                 + "-fx-background-color: rgba(255,255,255,0.12); -fx-text-fill: #e2e8f0; -fx-cursor: hand;";
         generateButton.setStyle(btnStyle);
         playButton.setStyle("-fx-font-weight: bold; -fx-background-radius: 14; -fx-padding: 10 18 10 18;"
-                + "-fx-background-color: #22d3ee; -fx-text-fill: #0b1026; -fx-cursor: hand;");
+                + "-fx-background-color: #a78bfa; -fx-text-fill: #120d22; -fx-cursor: hand;");
         playButton.setDisable(true);
         generateButton.setOnAction(e -> generate());
         playButton.setOnAction(e -> playFrom(0));
@@ -118,7 +118,7 @@ public class MoodJourneyView extends VBox {
             @Override protected void updateItem(JourneyItem item, boolean empty) {
                 super.updateItem(item, empty);
                 setText(empty || item == null ? null : "♪ " + item.song() + "  ·  " + item.reason());
-                setTextFill(Color.web(isSelected() ? "#0b1026" : "#e2e8f0"));
+                setTextFill(Color.web(isSelected() ? "#120d22" : "#e2e8f0"));
             }
         });
         listView.setFixedCellSize(36);
@@ -216,8 +216,8 @@ public class MoodJourneyView extends VBox {
             chip.setPrefWidth(28);
             chip.setPrefHeight(26);
             chip.setStyle("-fx-background-radius: 14;"
-                    + "-fx-background-color: " + (active ? "#22d3ee" : passed ? "rgba(34,211,238,0.35)" : "rgba(255,255,255,0.10)") + ";"
-                    + "-fx-text-fill: " + (active ? "#0b1026" : "#e2e8f0") + ";");
+                    + "-fx-background-color: " + (active ? "#a78bfa" : passed ? "rgba(34,211,238,0.35)" : "rgba(255,255,255,0.10)") + ";"
+                    + "-fx-text-fill: " + (active ? "#120d22" : "#e2e8f0") + ";");
             stepRow.getChildren().add(chip);
         }
 
@@ -278,3 +278,4 @@ public class MoodJourneyView extends VBox {
         return -1;
     }
 }
+

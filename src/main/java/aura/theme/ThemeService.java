@@ -136,9 +136,9 @@ class DefaultThemeService implements ThemeService {
         put(new Theme("energetic", "Energetic",
                 Color.web("#2e1065"), Color.web("#6d28d9"), Color.web("#c026d3"), Color.web("#e879f9"), ""));
         put(new Theme("pop", "Pop",
-                Color.web("#082f49"), Color.web("#0e7490"), Color.web("#06b6d4"), Color.web("#67e8f9"), ""));
+                Color.web("#1a1035"), Color.web("#6d28d9"), Color.web("#8b5cf6"), Color.web("#c4b5fd"), ""));
         put(new Theme("default", "Default",
-                Color.web("#070b18"), Color.web("#0b1026"), Color.web("#111827"), Color.web("#22d3ee"), ""));
+                Color.web("#0b0816"), Color.web("#1a1035"), Color.web("#2a1a52"), Color.web("#a78bfa"), ""));
         // Aliases point at the same Theme objects (identical colours).
         byKey.put("chill", byKey.get("calm"));
         byKey.put("study", byKey.get("focus"));
@@ -305,3 +305,5 @@ class ThemeController {
 
 
 }
+
+

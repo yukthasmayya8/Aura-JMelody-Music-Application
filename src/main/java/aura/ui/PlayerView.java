@@ -92,9 +92,9 @@ public class PlayerView extends StackPane {
     private javafx.animation.Timeline auroraTimer;
     private long auroraStartNanos = System.nanoTime();
     private Color auroraTop = Color.web("#070b18");
-    private Color auroraMid = Color.web("#0b1026");
-    private Color auroraBottom = Color.web("#111827");
-    private Color auroraAccent = Color.web("#22d3ee");
+    private Color auroraMid = Color.web("#120d22");
+    private Color auroraBottom = Color.web("#1a1530");
+    private Color auroraAccent = Color.web("#a78bfa");
     private float[] auroraSpectrum;
     private boolean auroraPlaying;
 
@@ -121,7 +121,7 @@ public class PlayerView extends StackPane {
     private final Button favButton = new Button("♡");
     private final javafx.scene.canvas.Canvas visualizer = new javafx.scene.canvas.Canvas(540, 64);
     private LibraryService libraryService;
-    private String accentHex = "#22d3ee";
+    private String accentHex = "#a78bfa";
     private VBox playerCard;
     private final Label journeyLabel = new Label("");
     private float[] lastSpectrum;
@@ -202,7 +202,7 @@ public class PlayerView extends StackPane {
         // Header / branding
         Label logo = new Label("AURA");
         logo.setFont(Font.font("Segoe UI", FontWeight.EXTRA_BOLD, 30));
-        logo.setTextFill(Color.web("#22d3ee"));
+        logo.setTextFill(Color.web("#a78bfa"));
         Label tagline = new Label("Your Personal Soundspace");
         tagline.setFont(Font.font("Segoe UI", FontWeight.NORMAL, 14));
         tagline.setTextFill(Color.web("#c7d2fe"));
@@ -265,8 +265,8 @@ public class PlayerView extends StackPane {
         albumLabel.setAlignment(Pos.CENTER);
 
         statusPill.setFont(Font.font("Segoe UI", FontWeight.EXTRA_BOLD, 12));
-        statusPill.setTextFill(Color.web("#0b1026"));
-        statusPill.setStyle("-fx-background-color: #22d3ee; -fx-background-radius: 12; -fx-padding: 4 14 4 14;");
+        statusPill.setTextFill(Color.web("#120d22"));
+        statusPill.setStyle("-fx-background-color: #a78bfa; -fx-background-radius: 12; -fx-padding: 4 14 4 14;");
 
         themeCaption.setFont(Font.font("Segoe UI", FontWeight.NORMAL, 11.5));
         themeCaption.setTextFill(Color.web("#a5b4fc"));
@@ -311,7 +311,7 @@ public class PlayerView extends StackPane {
         playPauseButton.setFont(Font.font("Segoe UI", FontWeight.EXTRA_BOLD, 16));
         playPauseButton.setMinWidth(132);
         playPauseButton.setMinHeight(46);
-        stylePrimaryButton(playPauseButton, "#22d3ee", "#0b1026");
+        stylePrimaryButton(playPauseButton, "#a78bfa", "#120d22");
         HBox controlsRow = new HBox(12, prevButton, playPauseButton, stopButton, nextButton, favButton);
         controlsRow.setAlignment(Pos.CENTER);
 
@@ -847,7 +847,7 @@ public class PlayerView extends StackPane {
         seekSlider.setStyle("-fx-accent: " + accent + ";");
         volumeSlider.setStyle("-fx-accent: " + accent + ";");
         journeyLabel.setTextFill(Color.web(accent));
-        stylePrimaryButton(playPauseButton, accent, "#0b1026");
+        stylePrimaryButton(playPauseButton, accent, "#120d22");
         statusPill.setStyle("-fx-background-color: " + accent + "; -fx-background-radius: 12; -fx-padding: 4 14 4 14;");
         placeholderRect.setFill(theme.getMidColor());
         themeCaption.setText(theme.getDisplayName() + " atmosphere — " + theme.getReason());
@@ -889,7 +889,7 @@ public class PlayerView extends StackPane {
         for (aura.store.MomentPinsStore.Pin p : momentPins.forSong(current.getId())) {
             pinFracs.add(Math.max(0, Math.min(1, p.seconds() / max)));
             Circle dot = new Circle(4.5, Color.web("#fbbf24"));
-            dot.setStroke(Color.web("#0b1026"));
+            dot.setStroke(Color.web("#120d22"));
             dot.setStrokeWidth(1.2);
             pinDots.getChildren().add(dot);
         }
@@ -1114,8 +1114,8 @@ public class PlayerView extends StackPane {
     private void updateModeButtons() {        boolean on = service.isShuffle();
         shuffleButton.setText(on ? "Shuffle: On" : "Shuffle: Off");
         shuffleButton.setStyle(on
-                ? "-fx-background-color: rgba(34,211,238,0.30); -fx-text-fill: #22d3ee; -fx-background-radius: 20;"
-                  + " -fx-border-color: #22d3ee; -fx-border-radius: 20; -fx-border-width: 1; -fx-cursor: hand;"
+                ? "-fx-background-color: rgba(34,211,238,0.30); -fx-text-fill: #a78bfa; -fx-background-radius: 20;"
+                  + " -fx-border-color: #a78bfa; -fx-border-radius: 20; -fx-border-width: 1; -fx-cursor: hand;"
                 : null);
         if (!on) styleSecondaryButton(shuffleButton);
         RepeatMode mode = service.getRepeat();
@@ -1377,3 +1377,4 @@ public class PlayerView extends StackPane {
 
 
 }
+

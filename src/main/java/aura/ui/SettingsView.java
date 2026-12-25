@@ -146,7 +146,7 @@ public final class SettingsView extends VBox {
     }
 
     private static String swatchStyle(Theme t, boolean selected) {
-        String border = selected ? "#22d3ee" : "transparent";
+        String border = selected ? "#a78bfa" : "transparent";
         return "-fx-background-color: linear-gradient(from 0% 0% to 100% 100%, "
                 + hex(t.getTopColor()) + " 0%, " + hex(t.getMidColor()) + " 55%, "
                 + hex(t.getBottomColor()) + " 100%);"
@@ -195,14 +195,14 @@ public final class SettingsView extends VBox {
         fontSlider.setMajorTickUnit(0.1);
         fontSlider.setBlockIncrement(0.05);
         fontSlider.setPrefWidth(360);
-        fontSlider.setStyle("-fx-accent: #22d3ee;");
+        fontSlider.setStyle("-fx-accent: #a78bfa;");
         fontSlider.valueProperty().addListener((obs, o, n) -> {
             settings.setFontScale(n.doubleValue());
             refreshFont();
             onAppearance.run();
         });
         fontLabel.setFont(Font.font("Segoe UI", FontWeight.BOLD, 13));
-        fontLabel.setTextFill(Color.web("#22d3ee"));
+        fontLabel.setTextFill(Color.web("#a78bfa"));
         Label sub = hint("Zooms text and layout together (80%–150%); the window itself keeps its size, "
                 + "so pages reflow rather than clip.");
         HBox row = new HBox(16, fontSlider, fontLabel);
@@ -215,7 +215,7 @@ public final class SettingsView extends VBox {
     private VBox accessibilityCard() {
         Label head = sectionTitle("Accessibility");
         reduceMotionBox.setText("Reduce motion — stop decorative fades and the Live Aura animation");
-        reduceMotionBox.setStyle("-fx-text-fill: #e2e8f0; -fx-accent: #22d3ee;");
+        reduceMotionBox.setStyle("-fx-text-fill: #e2e8f0; -fx-accent: #a78bfa;");
         reduceMotionBox.setFont(Font.font("Segoe UI", 13));
         reduceMotionBox.setSelected(settings.isReduceMotion());
         reduceMotionBox.setOnAction(e -> {
@@ -232,7 +232,7 @@ public final class SettingsView extends VBox {
     private VBox phoneCard() {
         Label head = sectionTitle("Phone preview");
         phonePreviewBox.setText("Preview pages at phone width (390 × 844)");
-        phonePreviewBox.setStyle("-fx-text-fill: #e2e8f0; -fx-accent: #22d3ee;");
+        phonePreviewBox.setStyle("-fx-text-fill: #e2e8f0; -fx-accent: #a78bfa;");
         phonePreviewBox.setFont(Font.font("Segoe UI", 13));
         phonePreviewBox.setSelected(settings.isPhonePreview());
         phonePreviewBox.setOnAction(e -> {
@@ -391,8 +391,8 @@ public final class SettingsView extends VBox {
             Button b = e.getValue();
             b.setStyle("-fx-background-radius: 14; -fx-padding: 8 15 8 15; -fx-cursor: hand;"
                     + " -fx-font-weight: bold;"
-                    + " -fx-background-color: " + (selected ? "#22d3ee" : "rgba(255,255,255,0.12)") + ";"
-                    + " -fx-text-fill: " + (selected ? "#0b1026" : "#e2e8f0") + ";");
+                    + " -fx-background-color: " + (selected ? "#a78bfa" : "rgba(255,255,255,0.12)") + ";"
+                    + " -fx-text-fill: " + (selected ? "#120d22" : "#e2e8f0") + ";");
         }
         modeDesc.setText(switch (current) {
             case SettingsStore.MODE_EASY -> "Bigger navigation buttons and larger text — the font "
@@ -451,3 +451,4 @@ public final class SettingsView extends VBox {
         return String.format("#%06x", rgb);
     }
 }
+

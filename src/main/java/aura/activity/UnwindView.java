@@ -106,9 +106,9 @@ public class UnwindView extends VBox {
         activityTitle.setTextFill(Color.WHITE);
 
         Button autoBtn = actButton("✦ Match my mood");
-        autoBtn.setTextFill(Color.web("#0b1026"));
+        autoBtn.setTextFill(Color.web("#120d22"));
         autoBtn.setStyle("-fx-font-weight: bold; -fx-background-radius: 14; -fx-padding: 10 16 10 16;"
-                + " -fx-background-color: #22d3ee; -fx-cursor: hand;");
+                + " -fx-background-color: #a78bfa; -fx-cursor: hand;");
         autoBtn.setOnAction(e -> showForMood(currentMoodKey()));
         Button memoryBtn = actButton("♪ Memory Rhythm (Focus)");
         memoryBtn.setOnAction(e -> showMemory());
@@ -266,8 +266,8 @@ public class UnwindView extends VBox {
         memoryGrid.getChildren().stream()
                 .filter(n -> GridPane.getColumnIndex(n) == idx % 2 && GridPane.getRowIndex(n) == idx / 2)
                 .findFirst().ifPresent(n -> ((Button) n).setStyle("-fx-background-radius: 18; -fx-background-color: "
-                        + (on ? "#22d3ee" : "rgba(255,255,255,0.12)") + "; -fx-text-fill: "
-                        + (on ? "#0b1026" : "#e2e8f0") + "; -fx-cursor: hand;"));
+                        + (on ? "#a78bfa" : "rgba(255,255,255,0.12)") + "; -fx-text-fill: "
+                        + (on ? "#120d22" : "#e2e8f0") + "; -fx-cursor: hand;"));
     }
 
     private void tapPad(int idx, Button pad) {
@@ -403,7 +403,7 @@ public class UnwindView extends VBox {
         double laneW = laneWidth();
         double hitY = h - 54;
 
-        g.setFill(Color.web("#0b1026"));
+        g.setFill(Color.web("#120d22"));
         g.fillRect(0, 0, w, h);
         g.setFill(Color.web("#ffffff", 0.03));
         for (int i = 0; i < BeatCatcherGame.LANES; i += 2) {
@@ -416,7 +416,7 @@ public class UnwindView extends VBox {
         }
 
         Theme th = themeController.getCurrentTheme();
-        Color accent = th == null ? Color.web("#22d3ee") : th.getAccentColor();
+        Color accent = th == null ? Color.web("#a78bfa") : th.getAccentColor();
 
         g.setStroke(accent);
         g.setLineWidth(2);
@@ -510,7 +510,7 @@ public class UnwindView extends VBox {
         }
 
         Theme th = themeController.getCurrentTheme();
-        String accentHex = th == null ? "#22d3ee" : hexOf(th.getAccentColor());
+        String accentHex = th == null ? "#a78bfa" : hexOf(th.getAccentColor());
         for (RipplePondGame.Ring r : rippleGame.rings()) {
             double fade = Math.max(0.12, 1.0 - r.r / r.maxR);
             g.setStroke(r.player ? Color.web("#e2e8f0", fade) : Color.web(accentHex, fade));
@@ -659,7 +659,7 @@ public class UnwindView extends VBox {
             boolean isCurrent = cur != null && cur.getId() != null && cur.getId().equals(p.songId());
 
             if (isCurrent) {
-                g.setFill(Color.web("#22d3ee", 0.08));
+                g.setFill(Color.web("#a78bfa", 0.08));
                 g.fillRoundRect(cx - GARDEN_CELL_W / 2 + 6, base - 125, GARDEN_CELL_W - 12, 141, 12, 12);
             }
 
@@ -697,7 +697,7 @@ public class UnwindView extends VBox {
             g.setTextAlign(javafx.scene.text.TextAlignment.CENTER);
             g.fillText((int) Math.round(growth) + "%", cx, base + 14);
             if (isCurrent) {
-                g.setFill(Color.web("#22d3ee"));
+                g.setFill(Color.web("#a78bfa"));
                 g.setFont(Font.font("Segoe UI", FontWeight.BOLD, 11));
                 g.fillText("♪ now playing", cx, Math.max(14, base - 132));
             }
@@ -724,14 +724,14 @@ public class UnwindView extends VBox {
     }
 
     private static String moodColor(String mood) {
-        if (mood == null || mood.isBlank()) return "#22d3ee";
+        if (mood == null || mood.isBlank()) return "#a78bfa";
         return switch (mood.toLowerCase(java.util.Locale.ROOT)) {
             case "calm" -> "#38bdf8";
             case "classical" -> "#a78bfa";
             case "focus" -> "#34d399";
             case "happy", "pop" -> "#fbbf24";
             case "energetic" -> "#f43f5e";
-            default -> "#22d3ee";
+            default -> "#a78bfa";
         };
     }
 
@@ -765,3 +765,4 @@ public class UnwindView extends VBox {
         if (garden != null) garden.save(); // flush real growth, never per frame
     }
 }
+
