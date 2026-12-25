@@ -196,12 +196,12 @@ public class HomeView extends VBox {
     }
 
     private void build() {
-        Label welcome = new Label("Good listening, welcome to AURA");
-        welcome.setFont(Font.font("Segoe UI", FontWeight.EXTRA_BOLD, 30));
-        welcome.setTextFill(Color.WHITE);
-        Label sub = new Label("Real vocal songs from the open library — press Play and watch the whole screen move with the mood.");
+        Label welcome = new Label("AURA Devotional");
+        welcome.setFont(Font.font("Segoe UI", FontWeight.EXTRA_BOLD, 32));
+        welcome.setTextFill(Color.web("#f5f1ff"));
+        Label sub = new Label("Devotional Carnatic music and raga-based Haridasa krithis. Clean, calm, and made for listening.");
         sub.setFont(Font.font("Segoe UI", 14));
-        sub.setTextFill(Color.web("#d8d1ea"));
+        sub.setTextFill(Color.web("#cfc6e6"));
         sub.setWrapText(true);
         sub.setMaxWidth(720);
 
