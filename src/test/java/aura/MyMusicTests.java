@@ -387,7 +387,7 @@ class MyMusicTests {
 
     @Test void catalogueLanguageAndOccasionFollowTheDocumentedPolicy() {
         Set<String> allowedLanguages = Set.of("English", "Hindi", "Kannada", "Apache");
-        for (Song s : aura.ui.PlayerView.DemoCatalog.songs()) {
+        for (Song s : aura.catalog.DemoCatalog.songs()) {
             String language = s.getLanguage();
             if (language != null) {
                 assertFalse(language.isBlank(), s.getId() + ": blank language");

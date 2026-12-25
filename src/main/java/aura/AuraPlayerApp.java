@@ -99,7 +99,7 @@ public class AuraPlayerApp extends Application {
     public void start(Stage stage) throws Exception {
         // 1) Open-licensed demo catalogue. Tracks download once through the
         // existing cache service and are then reused locally; no database.
-        List<Song> queue = new ArrayList<>(PlayerView.DemoCatalog.songs());
+        List<Song> queue = new ArrayList<>(aura.catalog.DemoCatalog.songs());
 
         // Optional: first CLI arg = a real audio file the user wants queued/played
         List<String> params = getParameters().getRaw();
@@ -366,8 +366,9 @@ public class AuraPlayerApp extends Application {
                 downloaded, modeChanged, () -> applyAppearance[0].run());
         if (settings.getWarning() != null) {
             // A corrupt file was kept for recovery — say so instead of hiding it.
-            System.err.println(settings.getWarning());
+            aura.util.AuraLog.warn("Settings storage: " + settings.getWarning());
         }
+        aura.util.AuraLog.info("AURA started — data dir: data/, catalogue: " + allSongs.size() + " tracks");
 
         javafx.scene.layout.StackPane pages = new javafx.scene.layout.StackPane(
                 wrapScroll(homeView), playerView, libraryView, wrapScrollCentered(relaxView),

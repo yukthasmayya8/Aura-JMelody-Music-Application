@@ -348,6 +348,55 @@ shot above is the re-capture after the fix.
 
 ---
 
+## STEP 9 — Item 9 record: class splits, logging, backup/restore, Credits, tooling (2026-12-25)
+
+**The plumbing item:** AURA gained real backup/restore, a generated Credits
+page, a Java screenshot tool, and honest packaging/CI scaffolding — plus two
+class splits that make the codebase navigable.
+
+| Section | What it really does |
+| --- | --- |
+| Catalogue split | `DemoCatalog` extracted out of `PlayerView` (1 395 → 1 264 lines) into `aura/catalog/DemoCatalog.java`; `AuraPlayerApp`, `AuraTests` and `MyMusicTests` now call `aura.catalog.DemoCatalog.songs()` — one catalogue, one home, no behaviour change (suite stayed green through the move) |
+| Logging | `aura/util/AuraLog.java` — thin `java.util.logging` wrapper (namespaced logger, consistent format); replaces the one remaining `System.err` print in the app path |
+| Backup engine | `aura/util/DataBackup.java` exports the whole `data/` folder to a plain `.zip` and restores it: **PK magic-byte check** on restore (a non-zip file is refused, never treated as success), **zip-slip refusal** ("Refusing unsafe entry: …" thrown unchanged through the catch — no path may escape `data/`), **atomic per-file restore** (temp file + move, so a failed entry cannot half-overwrite), round-trip = byte-identical files |
+| Backup UI | Settings → **Backup & restore** card: `Back up data…` / `Restore from backup…` via `FileChooser`, live status line ("Backed up 7 files to …", honest failure text on error) |
+| Credits | `aura/service/Credits.java` builds the Settings → **Credits & licences** text **from the licences stored on the real catalogue and the real dependencies** — every line is generated, none written by hand; unlicensed tracks are listed without a licence rather than given one, repeated licences group into one line |
+| Screenshot tool | `aura/tools/ScreenshotTool.java` — pure `Robot` + `ImageIO` main (`--out`, `--x/--y/--w/--h` region args) so screenshots stop depending on PowerShell once packaged |
+| Packaging script | `scripts/jpackage.ps1` — jpackage command line for a Windows installer; **NOT VERIFIED here** (jpackage is not on this machine's PATH), stated in the script header, not claimed as working |
+| CI | `.github/workflows/ci.yml` — `mvn -B clean test` on push; **not executed here** (no Actions run on this machine), shipped as config only, not as a passing badge |
+
+**Files:** new `catalog/DemoCatalog`, `util/AuraLog`, `util/DataBackup`,
+`service/Credits`, `tools/ScreenshotTool`, `test/QualityTests`,
+`scripts/jpackage.ps1`, `.github/workflows/ci.yml`; modified `ui/PlayerView`
+(catalogue removed), `ui/SettingsView` (backup + credits cards),
+`AuraPlayerApp`, `AuraTests`, `MyMusicTests` (import path).
+
+**Two real bugs the new tests caught (both fixed before commit):**
+1. restoring a **non-zip** file reported success — now refused by the PK
+   magic-byte check;
+2. the catch-all rewrap **hid** the zip-slip refusal message — unsafe-entry
+   refusals are now rethrown unchanged, so the user sees why.
+
+**Third bug found by screenshot:** the Credits `TextArea` rendered
+unreadable (JavaFX draws the text area body from `-fx-control-inner-background`,
+which my `-fx-background-color` never touched — light text on light bg).
+Fixed and re-captured.
+
+**Verification (2026-12-25):** `mvn clean test` → **261 / 261 green, BUILD
+SUCCESS** (+12 new `QualityTests`: backup round-trip, empty-folder zip,
+honest failure on missing folder, corrupt-zip leaves data untouched,
+zip-slip refused before any write, deterministic repeatable restore,
+credits list every real licence, never invent a licence, group repeats,
+catalogue stands alone after the split, screenshot tool reports real screen
+size + parses region args without a capture); 1 real-window screenshot
+pixel-verified with PIL:
+
+| Shot | Pixel check |
+| --- | --- |
+| settings-backup-credits `--page=settings --wheel` | ✅ Credits box inner bg = **#0e1430** (102 703 px) with 4 775 light text px (readable after the style fix); Backup & restore buttons visible (10 834 light px); both cards fully in frame |
+
+---
+
 ## Data & JSON migration plan (no data loss)
 
 | File | Change |
@@ -381,7 +430,7 @@ shot above is the re-capture after the fix.
 | 6 | ✅ `9b6244c` | Item 3 — Mood check-in → Session presets, honest summaries, About disclaimer (+ tests) |
 | 7 | ✅ `f6b8b1b` | Item 4 — 6 ambient Canvas scenes, fullscreen Visual Mode, reduce-motion (+ tests) |
 | 8 | ✅ this commit | Item 6 — `Song` language/occasion/duration + migration, filter chips, My Music import/DnD (+21 tests) |
-| 9 | Item 9 | class splits, logging, backup/restore, Credits page, Java screenshot tool, jpackage, GitHub Actions |
+| 9 | ✅ this commit | Item 9 — class splits, logging, backup/restore, Credits page, Java screenshot tool, jpackage, GitHub Actions (+12 tests) |
 | 10 | README | rewrite last: pitch, feature table, who-is-it-for, screenshots, Mermaid, demo, real counts, mobile-readiness (Gluon path, not claimed) |
 | 11 | Item 7 | licence-gated download, Song Card PNG, playlist JSON/M3U (+ policy tests) |
 | 12 | Item 8 | Draw Along 2.0: 6+ lessons, demo pen, thumbnails, ghost guide, difficulties |

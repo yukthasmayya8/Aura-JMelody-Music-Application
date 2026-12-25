@@ -1,23 +1,31 @@
 package aura.ui;
 
 import aura.model.Song;
+import aura.service.Credits;
 import aura.store.SettingsStore;
 import aura.theme.ThemeService.DefaultThemeService;
 import aura.theme.ThemeService.Theme;
 import aura.theme.ThemeService.ThemeController;
+import aura.util.AuraLog;
+import aura.util.DataBackup;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.Slider;
+import javafx.scene.control.TextArea;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
+import javafx.stage.FileChooser;
+import javafx.stage.Window;
 
+import java.io.IOException;
+import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -63,6 +71,7 @@ public final class SettingsView extends VBox {
             SettingsStore.FONT_MIN, SettingsStore.FONT_MAX, 1.0);
     private final CheckBox reduceMotionBox = new CheckBox();
     private final CheckBox phonePreviewBox = new CheckBox();
+    private final Label backupStatus = hint("");
 
     public SettingsView(SettingsStore settings, List<Song> allSongs,
                         DefaultThemeService themes, ThemeController themeController,
@@ -94,7 +103,7 @@ public final class SettingsView extends VBox {
         intro.setMaxWidth(820);
 
         getChildren().addAll(title, intro, themeCard(), modeCard(), fontCard(),
-                accessibilityCard(), phoneCard(), aboutCard(), footerNote());
+                accessibilityCard(), phoneCard(), aboutCard(), backupCard(), creditsCard(), footerNote());
         setSpacing(14);
         setPadding(new Insets(20, 26, 22, 26));
         setMaxWidth(940);
@@ -251,6 +260,91 @@ public final class SettingsView extends VBox {
         disc.setWrapText(true);
         disc.setMaxWidth(820);
         VBox card = new VBox(8, head, about, disc);
+        card.setStyle(CARD);
+        return card;
+    }
+
+    /**
+     * Item 9 — backup & restore: zips the real data/ folder to a file the
+     * user picks, and restores one back. Both run through
+     * {@link DataBackup} (validates before writing, atomic per file); the
+     * status line always says what actually happened, counts included.
+     */
+    private VBox backupCard() {
+        Label head = sectionTitle("Backup & restore");
+        Label sub = hint("A backup is a plain .zip of this device's data/ folder — "
+                + "favourites, history, notes, tasks, settings. Nothing is uploaded; "
+                + "the file goes wherever you save it.");
+        Button exportBtn = new Button("Back up data…");
+        exportBtn.setStyle("-fx-background-radius: 10; -fx-padding: 8 14 8 14; -fx-cursor: hand;");
+        exportBtn.setOnAction(e -> runExport());
+        Button importBtn = new Button("Restore from backup…");
+        importBtn.setStyle("-fx-background-radius: 10; -fx-padding: 8 14 8 14; -fx-cursor: hand;");
+        importBtn.setOnAction(e -> runRestore());
+        HBox row = new HBox(10, exportBtn, importBtn);
+        row.setAlignment(Pos.CENTER_LEFT);
+        VBox card = new VBox(8, head, sub, row, backupStatus);
+        card.setStyle(CARD);
+        return card;
+    }
+
+    private Window owner() {
+        return getScene() == null ? null : getScene().getWindow();
+    }
+
+    private void runExport() {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Back up AURA data");
+        chooser.setInitialFileName("aura-backup.zip");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("AURA backup (*.zip)", "*.zip"));
+        Window w = owner();
+        if (w == null) { backupStatus.setText("Open the Settings page in the app window first."); return; }
+        java.io.File target = chooser.showSaveDialog(w);
+        if (target == null) return; // cancelled — say nothing, nothing happened
+        try {
+            int n = DataBackup.export(Path.of("data"), target.toPath());
+            backupStatus.setText("Backed up " + n + " file" + (n == 1 ? "" : "s")
+                    + " to " + target.getName() + ".");
+            aura.util.AuraLog.info("Backup exported: " + n + " files -> " + target.getName());
+        } catch (IOException ex) {
+            backupStatus.setText("Backup failed: " + ex.getMessage());
+            aura.util.AuraLog.warn("Backup export failed", ex);
+        }
+    }
+
+    private void runRestore() {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Restore AURA data from a backup");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("AURA backup (*.zip)", "*.zip"));
+        Window w = owner();
+        if (w == null) { backupStatus.setText("Open the Settings page in the app window first."); return; }
+        java.io.File source = chooser.showOpenDialog(w);
+        if (source == null) return;
+        try {
+            int n = DataBackup.restore(source.toPath(), Path.of("data"));
+            backupStatus.setText("Restored " + n + " file" + (n == 1 ? "" : "s")
+                    + " from " + source.getName() + " — restart AURA to see everything reloaded.");
+            aura.util.AuraLog.info("Backup restored: " + n + " files from " + source.getName());
+        } catch (IOException ex) {
+            backupStatus.setText("Restore failed — your current data was left untouched: " + ex.getMessage());
+            aura.util.AuraLog.warn("Backup restore failed", ex);
+        }
+    }
+
+    /** Item 9 — Credits & Licences, generated from the real catalogue data. */
+    private VBox creditsCard() {
+        Label head = sectionTitle("Credits & licences");
+        Label sub = hint("Generated from the licence stored on each track — "
+                + "no line here is written by hand.");
+        TextArea body = new TextArea(Credits.page(allSongs));
+        body.setEditable(false);
+        body.setWrapText(true);
+        body.setPrefRowCount(9);
+        body.setStyle("-fx-background-color: rgba(0,0,0,0.25);"
+                + " -fx-control-inner-background: #0e1430; -fx-control-inner-background-color: #0e1430;"
+                + " -fx-text-fill: #e2e8f0;"
+                + " -fx-font-size: 12.5; -fx-background-radius: 10;");
+        VBox card = new VBox(8, head, sub, body);
         card.setStyle(CARD);
         return card;
     }

@@ -183,7 +183,7 @@ class SongAndDemoTest {
     }
 
     @Test void openLicensedCatalogueIsCompleteAndDownloadable() {
-        List<Song> songs = aura.ui.PlayerView.DemoCatalog.songs();
+        List<Song> songs = aura.catalog.DemoCatalog.songs();
         assertEquals(15, songs.size());
         assertEquals("happy", songs.get(0).getThemeKey());      // Take Me Out to the Ball Game
         assertEquals("calm", songs.get(1).getThemeKey());       // Amazing Grace
@@ -390,7 +390,7 @@ class PlaybackIntegrationTest {
 
 class MoodJourneyTest {
 
-    private final List<Song> catalogue = aura.ui.PlayerView.DemoCatalog.songs();
+    private final List<Song> catalogue = aura.catalog.DemoCatalog.songs();
 
     @Test void journeyMovesFromStartToTargetMood() {
         var journey = aura.ui.MoodJourneyView.buildJourney(catalogue, "Calm", "Energetic", 6);
