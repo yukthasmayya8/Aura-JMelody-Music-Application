@@ -314,8 +314,8 @@ public class HomeView extends VBox {
                 checkInTitle, checkInHint, moodChips, presetFlow, statusRow,
                 searchRow,
                 stretchTitle, sliderRow, stretchHint, stretchCards, songsTitle, cards);
-        setSpacing(14);
-        setPadding(new Insets(26, 30, 22, 30));
+        setSpacing(24);
+        setPadding(new Insets(32, 44, 32, 44));
         setMaxWidth(840);
         setAlignment(Pos.TOP_LEFT);
         welcome.setAlignment(Pos.CENTER_LEFT);

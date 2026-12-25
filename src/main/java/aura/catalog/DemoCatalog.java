@@ -135,7 +135,41 @@ public final class DemoCatalog {
 
                 // Official: Vijaya Kavacha ? Puttur Narasimha Nayak
                 track("vk-01", "Vijaya Kavacha", "Puttur Narasimha Nayak", "Vijaya Kavacha ? Puttur Narasimha Nayak", "Devotional Stotra", "Devotional", "Kannada",
-                        "Vijayakavacha", "VijayaKavacha.mp3", "Puttur Narasimha Nayak ? Vijayakavacha ? CC0/Public Domain via Internet Archive")
+                        "Vijayakavacha", "VijayaKavacha.mp3", "Puttur Narasimha Nayak ? Vijayakavacha ? CC0/Public Domain via Internet Archive"),
+
+                // Trending / variety (open-licensed, Internet Archive)
+                Song.builder("tr-01", "Code Monkey")
+                        .artist("Jonathan Coulton").albumOrCollection("Trending / Variety")
+                        .genre("Indie Pop").themeKey("happy").language("English").occasion(null)
+                        .mood("Happy").mood("Energetic")
+                        .sourceItemId("code-monkey").sourceFileName("Code Monkey.mp3")
+                        .sourceUrl(IA + "code-monkey/Code%20Monkey.mp3")
+                        .licenseAttribution("Jonathan Coulton ? CC BY-NC 3.0 via Internet Archive")
+                        .downloadPermitted(true).cacheStatus(CacheStatus.NOT_CACHED).build(),
+                Song.builder("tr-02", "Making Me Nervous")
+                        .artist("Brad Sucks").albumOrCollection("Trending / Variety")
+                        .genre("Indie Rock").themeKey("focus").language("English").occasion(null)
+                        .mood("Focus").mood("Energetic")
+                        .sourceItemId("bs-i-dont-know-what-im-doing-remastered").sourceFileName("01 Making Me Nervous.mp3")
+                        .sourceUrl(IA + "bs-i-dont-know-what-im-doing-remastered/01%20Making%20Me%20Nervous.mp3")
+                        .licenseAttribution("Brad Sucks ? CC BY-NC 4.0 via Internet Archive")
+                        .downloadPermitted(true).cacheStatus(CacheStatus.NOT_CACHED).build(),
+                Song.builder("tr-03", "Fake It")
+                        .artist("Brad Sucks").albumOrCollection("Trending / Variety")
+                        .genre("Indie Rock").themeKey("happy").language("English").occasion(null)
+                        .mood("Happy").mood("Chill")
+                        .sourceItemId("bs-out-of-it-remastered").sourceFileName("03 Fake It.mp3")
+                        .sourceUrl(IA + "bs-out-of-it-remastered/03%20Fake%20It.mp3")
+                        .licenseAttribution("Brad Sucks ? CC BY-NC 4.0 via Internet Archive")
+                        .downloadPermitted(true).cacheStatus(CacheStatus.NOT_CACHED).build(),
+                Song.builder("tr-04", "Gymnopedie No 1")
+                        .artist("Kevin MacLeod").albumOrCollection("Trending / Variety")
+                        .genre("Classical").themeKey("calm").language(null).occasion("Relaxation")
+                        .mood("Calm").mood("Classical")
+                        .sourceFileName("Gymnopedie No 1.mp3")
+                        .sourceUrl("https://incompetech.com/music/royalty-free/mp3-royaltyfree/Gymnopedie%20No%201.mp3")
+                        .licenseAttribution("Kevin MacLeod (incompetech.com) ? CC BY 3.0")
+                        .downloadPermitted(true).cacheStatus(CacheStatus.NOT_CACHED).build()
         );
     }
 }
