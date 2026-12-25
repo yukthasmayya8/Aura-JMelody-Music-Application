@@ -101,7 +101,41 @@ public final class DemoCatalog {
                 track("pn-09", "Amruthabekaadare Ninnanghri / Baa Baa Bhakutara", "Puttur Narasimha Nayak", albumPuttur, "Dasara Pada", "Devotional", "Kannada",
                         "satyavantara-sangha", "009 Amruthabekaadare Ninnanghri+Baa Baa Bhakutara Hrudaya Mandira.mp3", licPuttur),
                 track("pn-10", "Baare Lakumi / Dayamaade", "Puttur Narasimha Nayak", albumPuttur, "Dasara Pada", "Devotional", "Kannada",
-                        "satyavantara-sangha", "010 Baare Lakumi+Dayamaade.mp3", licPuttur)
+                        "satyavantara-sangha", "010 Baare Lakumi+Dayamaade.mp3", licPuttur),
+
+                // Official album: Haribhajane Maado ? Puttur Narasimha Nayak
+                track("hb-01", "Daasanaagu", "Puttur Narasimha Nayak", "Haribhajane Maado ? Puttur Narasimha Nayak", "Dasara Pada", "Devotional", "Kannada",
+                        "Haribhajane-Maado", "001 Daasanaagu.mp3", "Puttur Narasimha Nayak ? Haribhajane Maado ? CC BY-NC-ND 4.0 via Internet Archive"),
+                track("hb-02", "Pavamana", "Puttur Narasimha Nayak", "Haribhajane Maado ? Puttur Narasimha Nayak", "Dasara Pada", "Devotional", "Kannada",
+                        "Haribhajane-Maado", "002 Pavamana.mp3", "Puttur Narasimha Nayak ? Haribhajane Maado ? CC BY-NC-ND 4.0 via Internet Archive"),
+                track("hb-03", "Aane Banthane", "Puttur Narasimha Nayak", "Haribhajane Maado ? Puttur Narasimha Nayak", "Dasara Pada", "Devotional", "Kannada",
+                        "Haribhajane-Maado", "003 Aane banthane.mp3", "Puttur Narasimha Nayak ? Haribhajane Maado ? CC BY-NC-ND 4.0 via Internet Archive"),
+                track("hb-04", "Smarisi Badukiro", "Puttur Narasimha Nayak", "Haribhajane Maado ? Puttur Narasimha Nayak", "Dasara Pada", "Devotional", "Kannada",
+                        "Haribhajane-Maado", "004 Smarisi badukiro.mp3", "Puttur Narasimha Nayak ? Haribhajane Maado ? CC BY-NC-ND 4.0 via Internet Archive"),
+                track("hb-05", "Ambiga Naa Ninna Nambide", "Puttur Narasimha Nayak", "Haribhajane Maado ? Puttur Narasimha Nayak", "Dasara Pada", "Devotional", "Kannada",
+                        "Haribhajane-Maado", "005 Ambiga na ninna nambide.mp3", "Puttur Narasimha Nayak ? Haribhajane Maado ? CC BY-NC-ND 4.0 via Internet Archive"),
+                track("hb-06", "Bhagyada Lakshmi Baramma", "Puttur Narasimha Nayak", "Haribhajane Maado ? Puttur Narasimha Nayak", "Dasara Pada", "Devotional", "Kannada",
+                        "Haribhajane-Maado", "006 Bhagyada laxmi baaramma.mp3", "Puttur Narasimha Nayak ? Haribhajane Maado ? CC BY-NC-ND 4.0 via Internet Archive"),
+                track("hb-07", "Nammamma Sharade", "Puttur Narasimha Nayak", "Haribhajane Maado ? Puttur Narasimha Nayak", "Dasara Pada", "Devotional", "Kannada",
+                        "Haribhajane-Maado", "007 Nammamma Sharade.mp3", "Puttur Narasimha Nayak ? Haribhajane Maado ? CC BY-NC-ND 4.0 via Internet Archive"),
+                track("hb-08", "Rajabeediyolaginda", "Puttur Narasimha Nayak", "Haribhajane Maado ? Puttur Narasimha Nayak", "Dasara Pada", "Devotional", "Kannada",
+                        "Haribhajane-Maado", "008 Rajabeediyolaginda.mp3", "Puttur Narasimha Nayak ? Haribhajane Maado ? CC BY-NC-ND 4.0 via Internet Archive"),
+                track("hb-09", "Bandano Govinda", "Puttur Narasimha Nayak", "Haribhajane Maado ? Puttur Narasimha Nayak", "Dasara Pada", "Devotional", "Kannada",
+                        "Haribhajane-Maado", "009 Bandano govinda.mp3", "Puttur Narasimha Nayak ? Haribhajane Maado ? CC BY-NC-ND 4.0 via Internet Archive"),
+                track("hb-10", "Daasa Daasara Maneya", "Puttur Narasimha Nayak", "Haribhajane Maado ? Puttur Narasimha Nayak", "Dasara Pada", "Devotional", "Kannada",
+                        "Haribhajane-Maado", "010 Daasa daasara maneya.mp3", "Puttur Narasimha Nayak ? Haribhajane Maado ? CC BY-NC-ND 4.0 via Internet Archive"),
+                track("hb-11", "Tungatheeradi Ninta", "Puttur Narasimha Nayak", "Haribhajane Maado ? Puttur Narasimha Nayak", "Dasara Pada", "Devotional", "Kannada",
+                        "Haribhajane-Maado", "011 Tungatheeradi nintha.mp3", "Puttur Narasimha Nayak ? Haribhajane Maado ? CC BY-NC-ND 4.0 via Internet Archive"),
+                track("hb-12", "Sada Enna Hrudayadalli", "Puttur Narasimha Nayak", "Haribhajane Maado ? Puttur Narasimha Nayak", "Dasara Pada", "Devotional", "Kannada",
+                        "Haribhajane-Maado", "013 Sada enna hrudayadalli.mp3", "Puttur Narasimha Nayak ? Haribhajane Maado ? CC BY-NC-ND 4.0 via Internet Archive"),
+                track("hb-13", "Haribhajane Maado", "Puttur Narasimha Nayak", "Haribhajane Maado ? Puttur Narasimha Nayak", "Dasara Pada", "Devotional", "Kannada",
+                        "Haribhajane-Maado", "014 Haribhajane maado.mp3", "Puttur Narasimha Nayak ? Haribhajane Maado ? CC BY-NC-ND 4.0 via Internet Archive"),
+                track("hb-14", "Enu Pelali Tangi", "Puttur Narasimha Nayak", "Haribhajane Maado ? Puttur Narasimha Nayak", "Dasara Pada", "Devotional", "Kannada",
+                        "Haribhajane-Maado", "015 Enu Pelali Tangi.mp3", "Puttur Narasimha Nayak ? Haribhajane Maado ? CC BY-NC-ND 4.0 via Internet Archive"),
+
+                // Official: Vijaya Kavacha ? Puttur Narasimha Nayak
+                track("vk-01", "Vijaya Kavacha", "Puttur Narasimha Nayak", "Vijaya Kavacha ? Puttur Narasimha Nayak", "Devotional Stotra", "Devotional", "Kannada",
+                        "Vijayakavacha", "VijayaKavacha.mp3", "Puttur Narasimha Nayak ? Vijayakavacha ? CC0/Public Domain via Internet Archive")
         );
     }
 }
