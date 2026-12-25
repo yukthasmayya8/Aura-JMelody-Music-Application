@@ -1,0 +1,597 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AURA — Your Music. Your Space.</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="ambient ambient-a"></div>
+  <div class="ambient ambient-b"></div>
+  <div class="app" id="app">
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">
+          <svg viewBox="0 0 24 24" fill="none" width="22" height="22"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6Z" fill="currentColor"/></svg>
+        </div>
+        <div class="brand-name">AURA</div>
+      </div>
+      <nav class="nav" id="nav">
+        <button class="nav-item active" data-page="home"><span class="nav-ic">⌂</span><span>Home</span></button>
+        <button class="nav-item" data-page="library"><span class="nav-ic">♫</span><span>My Library</span></button>
+        <button class="nav-item" data-page="playlists"><span class="nav-ic">☰</span><span>Playlists</span></button>
+        <button class="nav-item" data-page="mood"><span class="nav-ic">◈</span><span>Mood Journey</span></button>
+        <button class="nav-item" data-page="focus"><span class="nav-ic">◎</span><span>Focus Workspace</span></button>
+        <button class="nav-item" data-page="relax"><span class="nav-ic">◌</span><span>Relax Space</span></button>
+        <button class="nav-item" data-page="learn"><span class="nav-ic">✦</span><span>Learn</span></button>
+        <button class="nav-item" data-page="create"><span class="nav-ic">✎</span><span>Create</span></button>
+        <button class="nav-item" data-page="settings"><span class="nav-ic">⚙</span><span>Settings</span></button>
+      </nav>
+      <div class="sidebar-foot">
+        <button class="simple-mode-btn" id="btnSimpleMode" title="Big & Simple Mode">
+          <span class="nav-ic">▣</span><span>Simple Mode</span>
+        </button>
+        <div class="sidebar-note">
+          <div class="sidebar-note-title">Your space, offline.</div>
+          <div class="sidebar-note-sub">Everything stays on this device.</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN -->
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <div class="greeting" id="greeting">Good evening</div>
+          <div class="greeting-sub" id="greetingSub">What do you want to feel, learn, or create today?</div>
+        </div>
+        <div class="topbar-right">
+          <div class="search-wrap">
+            <span class="search-ic">⌕</span>
+            <input id="globalSearch" class="search-input" placeholder="Search songs, artists, notes..." />
+          </div>
+          <button class="pill-btn accent" id="btnImport">+ Add Music</button>
+          <div class="avatar" title="Local profile">Y</div>
+        </div>
+      </header>
+
+      <div class="content">
+
+        <!-- HOME -->
+        <section class="page active" id="page-home">
+          <div class="hero">
+            <div class="hero-copy">
+              <p class="eyebrow">YOUR MUSIC. YOUR SPACE.</p>
+              <h1>Make room for <span class="grad-text">what matters.</span></h1>
+              <p class="hero-lead">Listen, focus, learn, and unwind in one place. AURA keeps the music playing while you get things done.</p>
+              <div class="hero-actions">
+                <button class="btn-primary" id="heroPlay">▶ Play something</button>
+                <button class="btn-ghost" id="heroFocus">Start a focus session</button>
+              </div>
+              <div class="hero-stats">
+                <div class="stat"><div class="stat-num" id="statTracks">0</div><div class="stat-label">Tracks</div></div>
+                <div class="stat"><div class="stat-num" id="statNotes">0</div><div class="stat-label">Notes</div></div>
+                <div class="stat"><div class="stat-num" id="statMinutes">0</div><div class="stat-label">Focus min</div></div>
+              </div>
+            </div>
+            <div class="hero-card">
+              <div class="hero-card-label">NOW PLAYING</div>
+              <div class="hero-art" id="heroArt">
+                <div class="hero-art-inner">
+                  <div class="vinyl"><div class="vinyl-hole"></div></div>
+                </div>
+              </div>
+              <div class="hero-track" id="heroTrack">Nothing playing yet</div>
+              <div class="hero-artist" id="heroArtist">Import music or play a demo track</div>
+              <div class="hero-card-bar"><div class="hero-card-fill" id="heroFill"></div></div>
+            </div>
+          </div>
+
+          <div class="section-head">
+            <div>
+              <h2>Mood Journey</h2>
+              <p class="muted">Pick how you want to feel. We'll pick the music.</p>
+            </div>
+          </div>
+          <div class="mood-grid" id="moodGrid">
+            <button class="mood-card" data-mood="Calm" style="--mc:#7c6cff"><span class="mood-emoji">🌙</span><span class="mood-name">Calm</span></button>
+            <button class="mood-card" data-mood="Focus" style="--mc:#5ee6c4"><span class="mood-emoji">🎯</span><span class="mood-name">Focus</span></button>
+            <button class="mood-card" data-mood="Energetic" style="--mc:#ff7ab6"><span class="mood-emoji">⚡</span><span class="mood-name">Energetic</span></button>
+            <button class="mood-card" data-mood="Happy" style="--mc:#ffd36a"><span class="mood-emoji">☀️</span><span class="mood-name">Happy</span></button>
+            <button class="mood-card" data-mood="Sleep" style="--mc:#8aa4ff"><span class="mood-emoji">🌊</span><span class="mood-name">Sleep</span></button>
+            <button class="mood-card" data-mood="Creative" style="--mc:#c084fc"><span class="mood-emoji">✨</span><span class="mood-name">Creative</span></button>
+          </div>
+
+          <div class="two-col">
+            <div class="panel">
+              <div class="panel-head">
+                <h3>Recently played</h3>
+                <button class="link-btn" data-goto="library">See all</button>
+              </div>
+              <ul class="track-list compact" id="recentList">
+                <li class="empty">No plays yet. Your history will show up here.</li>
+              </ul>
+            </div>
+            <div class="panel">
+              <div class="panel-head">
+                <h3>Fit the Time</h3>
+                <span class="muted small">Music for the minutes you have</span>
+              </div>
+              <div class="fit-box">
+                <div class="fit-row">
+                  <label class="fit-label">I have</label>
+                  <input type="number" id="fitMinutes" class="fit-input" min="1" max="360" value="17" />
+                  <label class="fit-label">minutes</label>
+                  <button class="btn-primary small" id="btnFit">Build queue</button>
+                </div>
+                <div class="fit-presets">
+                  <button class="chip" data-fit="10">10 min</button>
+                  <button class="chip" data-fit="17">17 min</button>
+                  <button class="chip" data-fit="25">25 min</button>
+                  <button class="chip" data-fit="45">45 min</button>
+                </div>
+                <div class="fit-result" id="fitResult">Pick a duration and AURA will build a queue that fits.</div>
+              </div>
+            </div>
+          </div>
+        </section>
+        <!-- LIBRARY -->
+        <section class="page" id="page-library">
+          <div class="section-head row">
+            <div>
+              <h2>My Library</h2>
+              <p class="muted">Your music, your way. Import local files or play built-in demo tracks.</p>
+            </div>
+            <div class="row-actions">
+              <select id="filterMood" class="select">
+                <option value="">All moods</option>
+                <option>Calm</option><option>Focus</option><option>Energetic</option><option>Happy</option><option>Sleep</option><option>Creative</option>
+              </select>
+              <button class="pill-btn" id="btnImport2">+ Import files</button>
+            </div>
+          </div>
+          <div class="panel">
+            <ul class="track-list" id="libraryList">
+              <li class="empty">No tracks yet. Click "Add Music" to import your own files, or try the demo tracks below.</li>
+            </ul>
+          </div>
+          <div class="section-head" style="margin-top:22px">
+            <div>
+              <h3>Built-in demo tracks</h3>
+              <p class="muted small">Original tones generated in your browser — no downloads, no copyright worries.</p>
+            </div>
+          </div>
+          <div class="demo-grid" id="demoGrid"></div>
+        </section>
+
+        <!-- PLAYLISTS -->
+        <section class="page" id="page-playlists">
+          <div class="section-head row">
+            <div>
+              <h2>Playlists</h2>
+              <p class="muted">Build queues for every moment.</p>
+            </div>
+            <div class="row-actions">
+              <input id="newPlaylistName" class="input" placeholder="New playlist name" />
+              <button class="pill-btn accent" id="btnCreatePlaylist">Create</button>
+            </div>
+          </div>
+          <div class="playlists-layout">
+            <div class="panel">
+              <div class="panel-head"><h3>Your playlists</h3></div>
+              <ul class="playlist-list" id="playlistList"></ul>
+            </div>
+            <div class="panel">
+              <div class="panel-head">
+                <h3 id="playlistTitle">Select a playlist</h3>
+                <span class="muted small" id="playlistMeta"></span>
+              </div>
+              <ul class="track-list" id="playlistTracks">
+                <li class="empty">Pick a playlist to see its tracks.</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- MOOD JOURNEY -->
+        <section class="page" id="page-mood">
+          <div class="section-head">
+            <div>
+              <h2>Mood Journey</h2>
+              <p class="muted">Tell AURA how you feel. It recommends from your library and explains why.</p>
+            </div>
+          </div>
+          <div class="panel mood-journey-panel">
+            <div class="mj-controls">
+              <div class="mj-group">
+                <label>I want to feel</label>
+                <div class="chip-row" id="mjMoods">
+                  <button class="chip active" data-mood="Calm">Calm</button>
+                  <button class="chip" data-mood="Relaxed">Relaxed</button>
+                  <button class="chip" data-mood="Focus">Focus</button>
+                  <button class="chip" data-mood="Energetic">Energetic</button>
+                  <button class="chip" data-mood="Happy">Happy</button>
+                  <button class="chip" data-mood="Sleep">Sleep</button>
+                </div>
+              </div>
+              <div class="mj-group">
+                <label>Language / vibe (optional)</label>
+                <select id="mjLang" class="select">
+                  <option value="">Any</option>
+                  <option value="Instrumental">Instrumental</option>
+                  <option value="English">English</option>
+                  <option value="Kannada">Kannada</option>
+                  <option value="Hindi">Hindi</option>
+                  <option value="Tamil">Tamil</option>
+                  <option value="Telugu">Telugu</option>
+                </select>
+              </div>
+              <button class="btn-primary" id="btnMoodMix">Build my mix</button>
+            </div>
+            <div class="mj-result">
+              <h3>Your mix</h3>
+              <p class="muted small" id="mjExplain">Choose a mood and AURA will suggest tracks with reasons.</p>
+              <ul class="track-list" id="mjList"></ul>
+            </div>
+          </div>
+        </section>
+        <!-- FOCUS WORKSPACE -->
+        <section class="page" id="page-focus">
+          <div class="section-head">
+            <div>
+              <h2>Focus Workspace</h2>
+              <p class="muted">Capture thoughts, track tasks, and stay in flow — without pausing the music.</p>
+            </div>
+          </div>
+          <div class="focus-layout">
+            <div class="panel timer-panel">
+              <div class="panel-head"><h3>Focus timer</h3><span class="muted small" id="timerModeLabel">Pomodoro</span></div>
+              <div class="timer-ring-wrap">
+                <svg class="timer-ring" viewBox="0 0 120 120">
+                  <circle cx="60" cy="60" r="54" class="timer-ring-bg"/>
+                  <circle cx="60" cy="60" r="54" class="timer-ring-fg" id="timerRing" />
+                </svg>
+                <div class="timer-time" id="timerTime">25:00</div>
+              </div>
+              <div class="timer-label" id="timerLabel">Ready to focus</div>
+              <div class="timer-controls">
+                <button class="btn-primary" id="timerStart">Start</button>
+                <button class="btn-ghost" id="timerPause">Pause</button>
+                <button class="btn-ghost" id="timerReset">Reset</button>
+              </div>
+              <div class="timer-presets">
+                <button class="chip active" data-timer="25">25 / 5</button>
+                <button class="chip" data-timer="45">45 / 10</button>
+                <button class="chip" data-timer="15">15 / 3</button>
+                <button class="chip" data-timer="60">60 / 10</button>
+              </div>
+              <div class="timer-stats">
+                <div><span class="stat-num small" id="focusSessions">0</span><span class="stat-label">Sessions</span></div>
+                <div><span class="stat-num small" id="focusMinutes">0</span><span class="stat-label">Minutes</span></div>
+              </div>
+            </div>
+
+            <div class="panel notes-panel">
+              <div class="panel-head">
+                <h3>Quick Notes</h3>
+                <div class="row-actions">
+                  <button class="link-btn" id="btnExportNotes">Export</button>
+                </div>
+              </div>
+              <div class="note-compose">
+                <input id="noteInput" class="input" placeholder="Capture a thought... (Enter to save)" />
+                <select id="noteTag" class="select small">
+                  <option>Idea</option><option>To-do</option><option>Work</option><option>Personal</option>
+                </select>
+                <button class="pill-btn accent" id="btnAddNote">Save</button>
+              </div>
+              <div class="note-search-row">
+                <input id="noteSearch" class="input" placeholder="Search notes..." />
+              </div>
+              <ul class="note-list" id="noteList"></ul>
+            </div>
+
+            <div class="panel tasks-panel">
+              <div class="panel-head"><h3>Tasks</h3><button class="link-btn" id="btnClearDone">Clear done</button></div>
+              <div class="note-compose">
+                <input id="taskInput" class="input" placeholder="Add a task..." />
+                <button class="pill-btn" id="btnAddTask">Add</button>
+              </div>
+              <ul class="task-list" id="taskList"></ul>
+            </div>
+          </div>
+        </section>
+        <!-- RELAX SPACE -->
+        <section class="page" id="page-relax">
+          <div class="section-head">
+            <div>
+              <h2>Relax Space</h2>
+              <p class="muted">Slow down. Breathe. Let the music hold the room.</p>
+            </div>
+          </div>
+          <div class="relax-layout">
+            <div class="panel relax-visual-panel">
+              <div class="panel-head">
+                <h3 id="sceneLabel">Ambient scene</h3>
+                <div class="row-actions">
+                  <select id="sceneSelect" class="select small">
+                    <option value="aurora">Aurora</option>
+                    <option value="rain">Rain</option>
+                    <option value="ocean">Ocean</option>
+                    <option value="stars">Night sky</option>
+                  </select>
+                </div>
+              </div>
+              <div class="scene-wrap">
+                <canvas id="sceneCanvas" width="900" height="420"></canvas>
+                <div class="scene-overlay">
+                  <div class="scene-overlay-text" id="sceneOverlayText">Breathe in...</div>
+                </div>
+              </div>
+              <div class="breath-controls">
+                <div class="breath-presets">
+                  <span class="muted small">Breathing:</span>
+                  <button class="chip active" data-breath="4-4">Calm 4-4</button>
+                  <button class="chip" data-breath="4-4-4-4">Box 4-4-4-4</button>
+                  <button class="chip" data-breath="4-7-8">4-7-8</button>
+                  <button class="chip" data-breath="off">Off</button>
+                </div>
+                <button class="btn-primary" id="btnBreathToggle">Start breathing</button>
+              </div>
+            </div>
+            <div class="panel relax-side">
+              <div class="panel-head"><h3>Wind-down</h3></div>
+              <p class="muted small">Fade the music gently and pause after a set time.</p>
+              <div class="winddown-row">
+                <button class="chip" data-wind="15">15 min</button>
+                <button class="chip" data-wind="30">30 min</button>
+                <button class="chip" data-wind="45">45 min</button>
+                <button class="chip" data-wind="60">60 min</button>
+                <button class="chip" data-wind="0">Off</button>
+              </div>
+              <div class="winddown-status" id="winddownStatus">No wind-down timer set.</div>
+
+              <div class="divider"></div>
+              <div class="panel-head"><h3>Quick calm</h3></div>
+              <p class="muted small">A few small resets for your body and eyes.</p>
+              <div class="calm-card">
+                <div class="calm-title">20-20-20 eye rest</div>
+                <p class="muted small">Look at something far away for 20 seconds. Relax your shoulders.</p>
+                <button class="btn-ghost small" id="btnEyeRest">Start 20s reset</button>
+                <div class="calm-status" id="eyeStatus"></div>
+              </div>
+              <div class="calm-card">
+                <div class="calm-title">Desk stretch</div>
+                <p class="muted small">Roll your shoulders back 5 times. Unclench your jaw. Breathe out slowly.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- LEARN -->
+        <section class="page" id="page-learn">
+          <div class="section-head">
+            <div>
+              <h2>Learn with Music</h2>
+              <p class="muted">Turn songs into language practice. Save words, review them, and grow your vocabulary.</p>
+            </div>
+          </div>
+          <div class="learn-layout">
+            <div class="panel">
+              <div class="panel-head"><h3>Vocabulary builder</h3></div>
+              <p class="muted small">Add a word you heard in a song, its meaning, and an example. AURA will help you review it.</p>
+              <div class="vocab-form">
+                <input id="vocabWord" class="input" placeholder="Word / phrase" />
+                <input id="vocabMeaning" class="input" placeholder="Meaning (your own words)" />
+                <input id="vocabExample" class="input" placeholder="Example sentence" />
+                <div class="row-actions">
+                  <select id="vocabLang" class="select">
+                    <option value="English">English</option>
+                    <option value="Kannada">Kannada</option>
+                    <option value="Hindi">Hindi</option>
+                    <option value="Tamil">Tamil</option>
+                    <option value="Telugu">Telugu</option>
+                    <option value="Other">Other</option>
+                  </select>
+                  <button class="pill-btn accent" id="btnAddVocab">Save word</button>
+                </div>
+              </div>
+              <div class="vocab-stats" id="vocabStats"></div>
+              <ul class="vocab-list" id="vocabList"></ul>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><h3>Quick review</h3><span class="muted small">Flashcard</span></div>
+              <div class="flashcard" id="flashcard">
+                <div class="flashcard-lang" id="fcLang">Add a word to start</div>
+                <div class="flashcard-word" id="fcWord">Your word will appear here</div>
+                <div class="flashcard-meaning" id="fcMeaning">Meaning hidden — flip to reveal.</div>
+                <div class="flashcard-example" id="fcExample"></div>
+              </div>
+              <div class="flash-actions">
+                <button class="btn-ghost" id="btnFlip">Flip</button>
+                <button class="btn-good" id="btnKnew">I knew it</button>
+                <button class="btn-bad" id="btnMissed">Needs practice</button>
+              </div>
+              <p class="muted small" id="reviewStatus">Review uses your own answers to schedule practice.</p>
+            </div>
+          </div>
+        </section>
+        <!-- CREATE -->
+        <section class="page" id="page-create">
+          <div class="section-head">
+            <div>
+              <h2>Create</h2>
+              <p class="muted">Make a simple melody. Click the pads to build a loop, then play it.</p>
+            </div>
+          </div>
+          <div class="create-layout">
+            <div class="panel">
+              <div class="panel-head">
+                <h3>Melody pads</h3>
+                <div class="row-actions">
+                  <label class="muted small">Tempo</label>
+                  <input type="range" id="seqTempo" min="70" max="160" value="100" />
+                  <span id="seqTempoVal" class="muted small">100 BPM</span>
+                </div>
+              </div>
+              <div class="sequencer" id="sequencer"></div>
+              <div class="seq-actions">
+                <button class="btn-primary" id="btnSeqPlay">▶ Play loop</button>
+                <button class="btn-ghost" id="btnSeqStop">Stop</button>
+                <button class="btn-ghost" id="btnSeqClear">Clear</button>
+                <span class="muted small" id="seqStatus">Tip: try a simple pattern, then play it over a song.</span>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><h3>How to use it</h3></div>
+              <div class="tips">
+                <div class="tip"><span class="tip-n">1</span><div><b>Pick a mood.</b><p class="muted small">Use Calm or Focus for a gentle loop, Energetic for a faster one.</p></div></div>
+                <div class="tip"><span class="tip-n">2</span><div><b>Click pads.</b><p class="muted small">Each row is a note. Each column is a step in time.</p></div></div>
+                <div class="tip"><span class="tip-n">3</span><div><b>Press play.</b><p class="muted small">AURA plays your pattern using the browser's audio engine.</p></div></div>
+              </div>
+              <div class="divider"></div>
+              <p class="muted small">This is a lightweight creator demo built into the web version of AURA. The full desktop AURA spec includes a piano-roll composer, MIDI/WAV export, and a singing coach.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- SETTINGS -->
+        <section class="page" id="page-settings">
+          <div class="section-head">
+            <div>
+              <h2>Settings</h2>
+              <p class="muted">Make AURA yours. Everything is saved on this device.</p>
+            </div>
+          </div>
+          <div class="settings-layout">
+            <div class="panel">
+              <div class="panel-head"><h3>Appearance</h3></div>
+              <div class="setting-row">
+                <div><div class="setting-name">Accent color</div><div class="muted small">Used for highlights and buttons.</div></div>
+                <div class="swatches" id="accentSwatches">
+                  <button class="swatch active" data-accent="#a78bfa" style="background:#a78bfa"></button>
+                  <button class="swatch" data-accent="#7dd3fc" style="background:#7dd3fc"></button>
+                  <button class="swatch" data-accent="#f472b6" style="background:#f472b6"></button>
+                  <button class="swatch" data-accent="#34d399" style="background:#34d399"></button>
+                  <button class="swatch" data-accent="#fbbf24" style="background:#fbbf24"></button>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div><div class="setting-name">Reduced motion</div><div class="muted small">Calms animations and ambient effects.</div></div>
+                <label class="toggle"><input type="checkbox" id="toggleMotion"><span></span></label>
+              </div>
+              <div class="setting-row">
+                <div><div class="setting-name">Text size</div><div class="muted small">Make the interface easier to read.</div></div>
+                <select id="fontSize" class="select">
+                  <option value="100">100%</option>
+                  <option value="112">112%</option>
+                  <option value="125">125%</option>
+                  <option value="140">140%</option>
+                </select>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><h3>Data & privacy</h3></div>
+              <p class="muted small">AURA stores your notes, playlists, vocabulary, and settings in your browser's local storage. Your music files stay on your device. Nothing is uploaded.</p>
+              <div class="setting-row">
+                <div><div class="setting-name">Export my data</div><div class="muted small">Download notes, tasks, vocabulary, and settings as a JSON file.</div></div>
+                <button class="btn-ghost" id="btnExportData">Export</button>
+              </div>
+              <div class="setting-row">
+                <div><div class="setting-name">Reset local data</div><div class="muted small">Clears saved notes, playlists, vocabulary, and settings.</div></div>
+                <button class="btn-danger" id="btnResetData">Reset</button>
+              </div>
+              <div class="divider"></div>
+              <div class="about-box">
+                <div class="brand-mark small-mark">♫</div>
+                <div>
+                  <div class="setting-name">AURA</div>
+                  <div class="muted small">Your Music. Your Space. Your Experience.</div>
+                  <div class="muted small" style="margin-top:6px">A local-first music companion demo built for the AURA concept. Listen, focus, learn, and relax — in one place.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </main>
+
+    <!-- RIGHT PANEL -->
+    <aside class="rightpanel">
+      <div class="rp-section">
+        <div class="panel-head"><h3>Now Playing</h3><span class="live-dot" id="liveDot"></span></div>
+        <div class="np-art" id="npArt">
+          <canvas id="vizCanvas" width="320" height="180"></canvas>
+          <div class="np-art-overlay">
+            <div class="np-art-title" id="npTitle">No track</div>
+            <div class="np-art-artist" id="npArtist">Pick something to play</div>
+          </div>
+        </div>
+        <div class="np-progress">
+          <span id="npCur">0:00</span>
+          <input type="range" id="npSeek" min="0" max="1000" value="0" />
+          <span id="npDur">0:00</span>
+        </div>
+        <div class="np-controls">
+          <button class="icon-btn" id="btnShuffle" title="Shuffle">⇄</button>
+          <button class="icon-btn" id="btnPrev" title="Previous">⏮</button>
+          <button class="play-btn" id="btnPlay" title="Play/Pause">▶</button>
+          <button class="icon-btn" id="btnNext" title="Next">⏭</button>
+          <button class="icon-btn" id="btnRepeat" title="Repeat">↻</button>
+        </div>
+        <div class="np-volume">
+          <span class="muted small">Vol</span>
+          <input type="range" id="npVol" min="0" max="100" value="80" />
+          <span class="muted small" id="npVolVal">80%</span>
+        </div>
+      </div>
+
+      <div class="rp-section">
+        <div class="panel-head"><h3>Up next</h3><span class="muted small" id="queueCount">0 tracks</span></div>
+        <ul class="queue-list" id="queueList">
+          <li class="empty">Your queue is empty.</li>
+        </ul>
+      </div>
+
+      <div class="rp-section">
+        <div class="panel-head"><h3>Quick note</h3></div>
+        <textarea id="quickNote" class="quick-note" placeholder="Jot something down..." rows="3"></textarea>
+        <div class="quick-note-row">
+          <span class="muted small" id="quickNoteStatus">Saved locally</span>
+          <button class="link-btn" id="btnSaveQuickNote">Save</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- SIMPLE MODE OVERLAY -->
+  <div class="simple-mode" id="simpleMode">
+    <div class="simple-top">
+      <div class="brand"><div class="brand-mark"><svg viewBox="0 0 24 24" fill="none" width="22" height="22"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6Z" fill="currentColor"/></svg></div><div class="brand-name">AURA</div></div>
+      <button class="btn-ghost" id="btnExitSimple">Exit Simple Mode</button>
+    </div>
+    <div class="simple-now" id="simpleNow">Nothing playing</div>
+    <div class="simple-grid">
+      <button class="simple-btn play" id="simplePlay"><span class="simple-ic">▶</span><span>Play / Pause</span></button>
+      <button class="simple-btn" id="simpleNext"><span class="simple-ic">⏭</span><span>Next song</span></button>
+      <button class="simple-btn" id="simpleFav"><span class="simple-ic">♥</span><span>Play favourites</span></button>
+      <button class="simple-btn" id="simpleLibrary"><span class="simple-ic">♫</span><span>My library</span></button>
+      <button class="simple-btn" id="simpleRelax"><span class="simple-ic">◌</span><span>Relax</span></button>
+    </div>
+    <div class="simple-vol">
+      <span>Volume</span>
+      <input type="range" id="simpleVol" min="0" max="100" value="80" />
+    </div>
+  </div>
+
+  <input type="file" id="fileInput" accept="audio/*" multiple hidden />
+  <div class="toast" id="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>
