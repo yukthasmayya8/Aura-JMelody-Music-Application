@@ -74,8 +74,16 @@ public class StudioView extends VBox {
     // ---- Draw Along ------------------------------------------------------
     private final javafx.scene.canvas.Canvas alongCanvas = new javafx.scene.canvas.Canvas(760, 300);
     private GuidePath alongGuide = GuidePath.wave();
+    /** Item 8 — the selected lesson drives the guide, hint and thumbnails. */
+    private Lesson alongLesson = Lesson.all().get(0);
+    /** Item 8 — three-state guide (Solid → Ghost → Off) replaces On/Off. */
+    private GuideMode alongGuideMode = GuideMode.SOLID;
+    /** Item 8 — scoring band + starting guide mode. */
+    private Difficulty alongDifficulty = Difficulty.NORMAL;
+    /** Item 8 — demo pen state (wall-clock; dies with the activity timer). */
+    private boolean alongDemoOn;
+    private double alongDemoMs;
     private boolean alongUiBuilt;
-    private boolean alongGuideVisible = true;
     private double alongBpm = 100;
     private double alongTolerance = 12;
     private double alongActiveMs;              // playing time only — the pace waits with the music
@@ -86,6 +94,7 @@ public class StudioView extends VBox {
     private javafx.animation.AnimationTimer alongTimer;
     private final Label alongScoreLabel = new Label("");
     private final Label alongPaceLabel = new Label("");
+    private final Label alongLessonHint = new Label("");
     private int alongLastPct = -1;
 
     /** 28-colour palette (24+ required by the spec). */
@@ -539,7 +548,7 @@ public class StudioView extends VBox {
     public void showDrawAlong() {
         stopAlong();
         sketchVisible = false;
-        activityTitle.setText("Draw Along — trace the guide at the tempo of your music");
+        activityTitle.setText("Draw Along 2.0 — pick a lesson, watch the demo pen, trace at the tempo of your music");
         if (!alongUiBuilt) {
             alongUiBuilt = true;
             buildAlongUi();
@@ -583,34 +592,53 @@ public class StudioView extends VBox {
     }
 
     private VBox alongWorkspace() {
-        Label hint = smallLabel("Trace the glowing guide with your mouse. The pace dot only moves while the music "
-                + "is playing — set the tempo, then press “Score my trace”.");
+        Label hint = smallLabel("Pick a lesson thumbnail, watch the demo pen draw it once, then trace with your "
+                + "mouse. The pace dot only moves while the music is playing — set the tempo and difficulty, "
+                + "then press “Score my trace”.");
 
-        HBox guides = new HBox(6);
-        guides.setAlignment(Pos.CENTER_LEFT);
-        String[] names = {"Wave", "Spiral", "Heart", "Star"};
-        GuidePath[] paths = {GuidePath.wave(), GuidePath.spiral(), GuidePath.heart(), GuidePath.star()};
-        for (int i = 0; i < names.length; i++) {
-            final GuidePath g = paths[i];
-            Button b = new Button(names[i]);
-            styleAlongButton(b, names[i].equals(alongGuide.getName()));
-            b.setOnAction(e -> {
-                alongGuide = g;
-                alongScoreLabel.setText(""); // a different guide invalidates the score
-                for (javafx.scene.Node n : guides.getChildren()) {
-                    if (n instanceof Button bb) styleAlongButton(bb, bb.getText().equals(alongGuide.getName()));
+        // ---- Item 8: lesson thumbnails — a rendered preview of every guide ----
+        List<Lesson> lessonList = Lesson.all();
+        List<VBox> cards = new ArrayList<>();
+        FlowPane lessonFlow = new FlowPane(8, 8);
+        lessonFlow.setAlignment(Pos.CENTER_LEFT);
+        alongLessonHint.setText(alongLesson.hint());
+        alongLessonHint.setFont(Font.font("Segoe UI", 12));
+        alongLessonHint.setTextFill(Color.web("#94a3b8"));
+        alongLessonHint.setWrapText(true);
+        for (Lesson lesson : lessonList) {
+            final Lesson chosen = lesson;
+            VBox card = lessonCard(lesson, lesson == alongLesson);
+            card.setOnMouseClicked(e -> {
+                alongLesson = chosen;
+                alongGuide = chosen.path();
+                alongScoreLabel.setText("");          // a different lesson invalidates the score
+                alongLessonHint.setText(chosen.hint());
+                for (int i = 0; i < cards.size(); i++) {
+                    styleLessonCard(cards.get(i), lessonList.get(i) == alongLesson);
                 }
                 renderAlong();
             });
-            guides.getChildren().add(b);
+            cards.add(card);
+            lessonFlow.getChildren().add(card);
         }
 
-        Button guideBtn = new Button(alongGuideVisible ? "Guide: On" : "Guide: Off");
-        styleAlongButton(guideBtn, alongGuideVisible);
+        Button guideBtn = new Button(alongGuideMode.buttonText());
+        styleAlongButton(guideBtn, alongGuideMode != GuideMode.OFF);
         guideBtn.setOnAction(e -> {
-            alongGuideVisible = !alongGuideVisible;
-            guideBtn.setText(alongGuideVisible ? "Guide: On" : "Guide: Off");
-            styleAlongButton(guideBtn, alongGuideVisible);
+            alongGuideMode = alongGuideMode.next();
+            guideBtn.setText(alongGuideMode.buttonText());
+            styleAlongButton(guideBtn, alongGuideMode != GuideMode.OFF);
+            renderAlong();
+        });
+
+        // ---- Item 8: demo pen — wall-clock demonstration at the chosen tempo ----
+        Button demoBtn = new Button(alongDemoOn ? "■ Stop demo pen" : "▶ Watch demo pen");
+        styleAlongButton(demoBtn, alongDemoOn);
+        demoBtn.setOnAction(e -> {
+            alongDemoOn = !alongDemoOn;
+            alongDemoMs = 0;                         // every run starts on clean paper
+            demoBtn.setText(alongDemoOn ? "■ Stop demo pen" : "▶ Watch demo pen");
+            styleAlongButton(demoBtn, alongDemoOn);
             renderAlong();
         });
 
@@ -629,8 +657,34 @@ public class StudioView extends VBox {
                 + " -fx-padding: 7 14 7 14; -fx-cursor: hand; -fx-font-weight: bold;");
         scoreBtn.setOnAction(e -> scoreAlongTrace());
 
-        HBox tools = new HBox(6, guides, guideBtn, clearBtn, scoreBtn);
+        HBox tools = new HBox(6, guideBtn, demoBtn, clearBtn, scoreBtn);
         tools.setAlignment(Pos.CENTER_LEFT);
+
+        // ---- Item 8: difficulty — the tolerance below is what the scorer uses ----
+        Label diffCap = smallLabel("Difficulty");
+        HBox diffRow = new HBox(6, diffCap);
+        diffRow.setAlignment(Pos.CENTER_LEFT);
+        Label diffHint = smallLabel(alongDifficulty.hint());
+        for (Difficulty d : Difficulty.values()) {
+            final Difficulty chosen = d;
+            Button b = new Button(d.label());
+            styleAlongButton(b, d == alongDifficulty);
+            b.setOnAction(e -> {
+                alongDifficulty = chosen;
+                alongTolerance = chosen.tolerancePx();
+                alongGuideMode = chosen.initialMode();   // a fresh attempt starts where the difficulty says
+                alongScoreLabel.setText("");             // a different band invalidates the score
+                guideBtn.setText(alongGuideMode.buttonText());
+                styleAlongButton(guideBtn, alongGuideMode != GuideMode.OFF);
+                diffHint.setText(chosen.hint());
+                for (javafx.scene.Node n : diffRow.getChildren()) {
+                    if (n instanceof Button bb) styleAlongButton(bb, bb.getText().equals(chosen.label()));
+                }
+                renderAlong();
+            });
+            diffRow.getChildren().add(b);
+        }
+        diffRow.getChildren().add(diffHint);
 
         Label paceCap = smallLabel("Pace");
         Slider paceSlider = new Slider(60, 180, alongBpm);
@@ -654,9 +708,48 @@ public class StudioView extends VBox {
                 + " -fx-border-color: rgba(255,255,255,0.22); -fx-border-radius: 16; -fx-border-width: 1;");
         backdrop.setPadding(new Insets(6));
 
-        VBox box = new VBox(8, hint, tools, paceRow, alongScoreLabel, backdrop);
+        VBox box = new VBox(8, hint, lessonFlow, alongLessonHint, tools, diffRow, paceRow,
+                alongScoreLabel, backdrop);
         box.setMaxWidth(800);
         return box;
+    }
+
+    /**
+     * Item 8 — one lesson card: the guide rendered small (a real preview of
+     * the trace, not an icon) above its name. Pure JavaFX drawing on a tiny
+     * Canvas; the selected card gets the accent border.
+     */
+    private VBox lessonCard(Lesson lesson, boolean selected) {
+        javafx.scene.canvas.Canvas thumb = new javafx.scene.canvas.Canvas(112, 64);
+        var gc = thumb.getGraphicsContext2D();
+        gc.clearRect(0, 0, 112, 64);
+        Theme th = themeController.getCurrentTheme();
+        Color accent = th == null ? Color.web("#22d3ee") : th.getAccentColor();
+        List<double[]> pts = lesson.path().scaled(112, 64);
+        double[][] a = toArrays(pts);
+        gc.save();
+        gc.setLineCap(javafx.scene.shape.StrokeLineCap.ROUND);
+        gc.setLineJoin(javafx.scene.shape.StrokeLineJoin.ROUND);
+        gc.setStroke(accent);
+        gc.setLineWidth(2.5);
+        gc.strokePolyline(a[0], a[1], a[0].length);
+        gc.restore();
+        Label name = new Label(lesson.name());
+        name.setFont(Font.font("Segoe UI", FontWeight.SEMI_BOLD, 11));
+        name.setTextFill(Color.web("#e2e8f0"));
+        VBox card = new VBox(3, thumb, name);
+        card.setAlignment(Pos.CENTER);
+        card.setPadding(new Insets(5));
+        styleLessonCard(card, selected);
+        return card;
+    }
+
+    /** Selected vs plain lesson card (accent border marks the live lesson). */
+    private static void styleLessonCard(VBox card, boolean selected) {
+        card.setStyle("-fx-background-radius: 10; -fx-border-radius: 10; -fx-border-width: 2;"
+                + " -fx-cursor: hand;"
+                + " -fx-background-color: " + (selected ? "rgba(34,211,238,0.22)" : "rgba(255,255,255,0.06)") + ";"
+                + " -fx-border-color: " + (selected ? "#22d3ee" : "rgba(255,255,255,0.18)") + ";");
     }
 
     private static void styleAlongButton(Button b, boolean selected) {
@@ -676,7 +769,7 @@ public class StudioView extends VBox {
         alongPaceLabel.setText(String.format("%.0f BPM · lap %.1fs · %d%%", alongBpm, lap, pct));
     }
 
-    /** Repaint guide, trace and pace dot. */
+    /** Repaint guide, trace, demo pen and pace dot. */
     private void renderAlong() {
         int w = (int) alongCanvas.getWidth();
         int h = (int) alongCanvas.getHeight();
@@ -686,12 +779,18 @@ public class StudioView extends VBox {
         Theme th = themeController.getCurrentTheme();
         Color accent = th == null ? Color.web("#22d3ee") : th.getAccentColor();
 
-        if (alongGuideVisible) {
-            double[][] pts = toArrays(alongGuide.scaled(w, h));
+        List<double[]> guidePts = alongGuide.scaled(w, h);
+        if (alongGuideMode.visible()) {
+            double[][] pts = toArrays(guidePts);
             gc.save();
-            gc.setLineDashes(7, 7);
-            gc.setStroke(accent.deriveColor(0, 1, 1, 0.5));
-            gc.setLineWidth(4);
+            if (alongGuideMode == GuideMode.SOLID) {
+                gc.setLineDashes(7, 7);
+                gc.setStroke(accent.deriveColor(0, 1, 1, 0.5));
+                gc.setLineWidth(4);
+            } else { // GHOST — a faint wash that stays out of the way
+                gc.setStroke(accent.deriveColor(0, 1, 1, 0.16));
+                gc.setLineWidth(6);
+            }
             gc.strokePolyline(pts[0], pts[1], pts[0].length);
             gc.restore();
         }
@@ -704,6 +803,28 @@ public class StudioView extends VBox {
         if (alongLive != null) {
             gc.setStroke(accent);
             drawStroke(gc, alongLive);
+        }
+
+        // Item 8 — demo pen: wall-clock ink trail + nib, drawn over the guide.
+        if (alongDemoOn) {
+            double progress = DemoPen.progressAt(alongDemoMs,
+                    Pacing.secondsPerLap(alongBpm) * 1000);
+            List<double[]> trail = DemoPen.trail(guidePts, progress);
+            if (trail.size() >= 2) {
+                gc.save();
+                gc.setGlobalAlpha(0.85);
+                gc.setStroke(Color.web("#fbbf24"));
+                gc.setLineWidth(4);
+                double[][] t = toArrays(trail);
+                gc.strokePolyline(t[0], t[1], t[0].length);
+                gc.restore();
+            }
+            double[] nib = DemoPen.nibAt(guidePts, progress);
+            gc.setFill(Color.web("#fbbf24"));
+            gc.fillOval(nib[0] - 7, nib[1] - 7, 14, 14);
+            gc.setStroke(Color.WHITE);
+            gc.setLineWidth(2);
+            gc.strokeOval(nib[0] - 7, nib[1] - 7, 14, 14);
         }
 
         // Pace dot: advances only while the shared service is PLAYING.
@@ -749,6 +870,11 @@ public class StudioView extends VBox {
                 if (dtMs > 0 && dtMs < 500 && service.getState() == PlaybackState.PLAYING) {
                     alongActiveMs += dtMs;
                 }
+                // Item 8 — the demo pen runs on wall-clock time (music optional),
+                // and stops being fed the moment the activity is left.
+                if (alongDemoOn && dtMs > 0 && dtMs < 500) {
+                    alongDemoMs += dtMs;
+                }
                 renderAlong();
             }
         };
@@ -762,6 +888,8 @@ public class StudioView extends VBox {
             alongTimer = null;
         }
         alongLastNanos = -1;
+        alongDemoOn = false;   // the pen never survives leaving the activity
+        alongDemoMs = 0;
     }
 
     /** Called by the app when the Create page hides or the window closes. */

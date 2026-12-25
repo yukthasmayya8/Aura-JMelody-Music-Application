@@ -79,6 +79,37 @@ public final class GuidePath {
         return fromVertices("Star", verts, true);
     }
 
+    /**
+     * Item 8 — three cursive loops in a row (a prolate trochoid: the pen
+     * travels right while looping back on itself, so the outline genuinely
+     * crosses, unlike a plain sine wave).
+     */
+    public static GuidePath loops() {
+        double[] rx = new double[SAMPLES];
+        double[] ry = new double[SAMPLES];
+        for (int i = 0; i < SAMPLES; i++) {
+            double theta = (i / (double) (SAMPLES - 1)) * 6 * Math.PI; // 3 loops
+            rx[i] = theta - 1.6 * Math.sin(theta);
+            ry[i] = 1.0 - 1.6 * Math.cos(theta);
+        }
+        return fromRaw("Loops", rx, ry, true);
+    }
+
+    /**
+     * Item 8 — open zigzag chain: alternating peaks with hard turns, already
+     * in canvas-normalised coordinates ({@code fromVertices} does not rescale).
+     */
+    public static GuidePath zigzag() {
+        int segments = 8;
+        double[][] verts = new double[segments + 1][];
+        for (int i = 0; i <= segments; i++) {
+            double x = 0.06 + 0.88 * (i / (double) segments);
+            double y = (i % 2 == 0) ? 0.72 : 0.28;
+            verts[i] = new double[]{x, y};
+        }
+        return fromVertices("Zigzag", verts, false);
+    }
+
     // ------------------------------------------------------------ factories
 
     /** Scale raw coordinates into [pad, 1-pad] per axis (flipY for screen space). */

@@ -400,6 +400,39 @@ pixel-verified with PIL:
 
 ---
 
+## STEP 8 — Item 8 record: Draw Along 2.0 (2026-12-25)
+
+**The four bare guide buttons became a lesson catalogue:** 6 traceable
+lessons with rendered thumbnails, an animated demo pen, a three-state ghost
+guide, and honest difficulties that feed the scorer's real tolerance.
+
+| Section | What it really does |
+| --- | --- |
+| Lessons | `activity/Lesson` — 6 lessons (Wave, Spiral, Heart, Star, Loops, Zigzag), each pairing a `GuidePath` with a real one-line how-to hint; the old 4 guides are preserved verbatim, Loops (prolate trochoid — the outline genuinely crosses) and Zigzag (open chain, 8 hard-turn segments) are new in `GuidePath` |
+| Thumbnails | `StudioView.lessonCard` renders each guide small (112×64 Canvas, accent stroke) above its name; the selected card gets the accent border + wash; cards are clickable and invalidate the old score, same honesty rule as the old guide buttons |
+| Guide modes | `activity/GuideMode` — Solid (dashed accent target) → Ghost (16%-alpha wash under the trace) → Off; the button cycles and never lies about the state |
+| Difficulties | `activity/Difficulty` — Easy (±18 px, starts Ghost) / Normal (±12 px, Solid — the original Item-2 behaviour) / Hard (±7 px, Off); the tolerance is passed to `StrokeScorer` unchanged, so Hard is honestly harder (verified: a +10 px offset trace scores >0.5 on Easy and less on Hard) |
+| Demo pen | `activity/DemoPen` (pure maths) — wall-clock lap animation at the chosen BPM: amber ink trail + nib drawn over the guide; runs with or without music (only polices the lap length), resets on lesson change, and `stopAlong()` kills it when the activity is left so no animation outlives the page |
+
+**Files:** new `activity/Lesson`, `activity/GuideMode`, `activity/Difficulty`,
+`activity/DemoPen`, `test/DrawAlongTests`; modified `activity/GuidePath`
+(+2 guides), `activity/StudioView` (thumbnails, modes, difficulties, demo pen).
+
+**Verification (2026-12-25):** `mvn clean test` → **286 / 286 green, BUILD
+SUCCESS** (+7 new `DrawAlongTests`: 6 lessons with unique ids/names, non-trivial
+hints, all points inside canvas bounds; old 4 + new 2 ids present; Loops
+doubles back on itself; Zigzag spans >100 px vertically with ≥6 direction
+flips; guide-mode cycle + labels; difficulty bands strictly ordered and
+feeding the scorer; +10 px offset scores lower on Hard than Easy); 2 images
+pixel-verified with PIL:
+
+| Shot | Pixel check |
+| --- | --- |
+| create-along-2 `--page=create --activity=along` | ✅ lesson-thumbnail row renders (512 cyan px @ y180–240), solid guide on canvas (1 064 cyan px @ y660–720), demo off (no amber trail) |
+| create-along-demo (lesson click + demo click) | ✅ state changed after clicks (cyan distribution shifted, selected button filled), amber demo-pen ink present in the canvas band (47 sampled px) |
+
+---
+
 ## STEP 9 — Item 9 record: class splits, logging, backup/restore, Credits, tooling (2026-12-25)
 
 **The plumbing item:** AURA gained real backup/restore, a generated Credits
@@ -485,7 +518,7 @@ pixel-verified with PIL:
 | 9 | ✅ this commit | Item 9 — class splits, logging, backup/restore, Credits page, Java screenshot tool, jpackage, GitHub Actions (+12 tests) |
 | 10 | README | rewrite last: pitch, feature table, who-is-it-for, screenshots, Mermaid, demo, real counts, mobile-readiness (Gluon path, not claimed) |
 | 11 | ✅ this commit | Item 7 - licence-gated download, Song Card PNG, playlist JSON/M3U, Playlists tab (+18 tests) |
-| 12 | Item 8 | Draw Along 2.0: 6+ lessons, demo pen, thumbnails, ghost guide, difficulties |
+| 12 | ✅ this commit | Item 8 — Draw Along 2.0: 6 lessons, demo pen, thumbnails, ghost guide, difficulties (+7 tests) |
 
 Extra (not a plan row): a local run on 2026-12-24 found Sketch Studio's
 freehand stroke crashing on the first drag (`livePoints.get(-1)` — the press
