@@ -640,6 +640,17 @@ public enum PlaybackState {
  * Shared cache-first audio resolution. Implementations must never download a
  * track unless the Song permits it, and the returned Task runs off the FX thread.
  */
+/**
+ * Blocking resolution for callers already off the JavaFX thread —
+ * Item 7's "Save audio file…" resolves the real local file exactly the way
+ * playback does (cache hit, then a permitted download), and AudioExport
+ * re-checks the licence before copying anything out.
+ */
+public java.io.File resolveBlocking(Song song) throws java.io.IOException {
+    if (cacheService instanceof FileAudioCacheService fileService) return fileService.resolve(song);
+    throw new java.io.IOException("This audio cache cannot prepare a file for export.");
+}
+
 public interface AudioCacheService {
 
     /** Already-available local file for this song, if any (no download). */

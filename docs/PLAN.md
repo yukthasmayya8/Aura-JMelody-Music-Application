@@ -348,6 +348,58 @@ shot above is the re-capture after the fix.
 
 ---
 
+## STEP 7 — Item 7 record: licence-gated export, Song Card, playlists (2026-12-25)
+
+**Sharing without fake buttons:** audio can only be copied out when the
+recorded licence allows it, every track gets a renderable Song Card PNG, and
+playlists become real files (JSON + M3U) behind a new My Library tab.
+
+| Section | What it really does |
+| --- | --- |
+| Licence gate | `util/LicencePolicy` decides from `Song.getLicenseAttribution()` **alone** (never `downloadPermitted`): public domain / PD Mark / CC0 allowed; the `cc by` family allowed (hyphen normalised to `cc by`) unless a standalone `nc`/`nd` token matches; anything else refused **quoting the recorded licence back** ("The recorded licence (…) does not allow redistribution (NC / ND)…"); null/blank licence refused ("No licence recorded — AURA never guesses") |
+| Audio copy | `service/AudioExport.copyOut` re-checks the gate itself (no bypass path), writes a byte-identical copy, refuses a missing/empty source honestly, and **never overwrites** — existing files get " (1)", " (2)" suffixes |
+| Player share row | `ui/PlayerView` gains a share row after the fingerprint row: **Song Card** + **Save audio file…**; the Save button is disabled with `Tooltip(reason)` per the plan, and the same reason is repeated in a visible status line so a screenshot shows *why* without hovering; both actions run on the displayed song (`displayedSong()` — the dock's playback target can lag while the next track prepares, so gate/copy/card must read one song, not two); the copy resolves the real file off the FX thread (`PlaybackService.resolveBlocking`) then `AudioExport.copyOut` |
+| Song Card | `activity/SongCard` — pure Java2D 1080×1080 PNG (AURA header + date, wrapped title, artist, mood chip, YOUR NOTE panel with the user's note or the honest "No note yet for this track.", the recorded licence line, "Generated locally by AURA — nothing leaves your device" footer); same display-free pattern as FingerprintPoster, so tests render it headless |
+| Playlist files | `service/PlaylistIo` — `.aura-playlist.json` v1 doc (`format: aura-playlist`, name, exportedAt, songs) round-trips through import; `.m3u` writes `#EXTM3U` + `#EXTINF` entries pointing at the local cache path else the source URL (**metadata only, never audio bytes**); import detects `{` vs m3u, reports honest skip counts, colliding names become " (imported)" / " (imported N)", **0 usable matches = error**, never a silent empty success; exporting an .m3u with no locations fails instead of writing a fake file |
+| Playlists tab | `PlaylistsPanel` as My Library's 4th tab: New…/Rename…/Delete, **Add songs…** offering the live union (catalogue ∪ favourites ∪ history ∪ My Music, deduped by id), Play all, per-row Play/Remove, Export JSON…/Export M3U…/Import… with a status line; the library search box + filter chips **hide on this tab** (they would filter nothing the user can see) and return with the other tabs; storage stays `data/playlists.json` (top-level array) through the in-house `JsonMini` — no new dependency |
+
+**Files:** new `util/LicencePolicy`, `service/AudioExport`,
+`service/PlaylistIo`, `activity/SongCard`, `PlaylistsPanel`,
+`test/ExportTests`; modified `ui/PlayerView` (share row +
+`displayedSong()`), `LibraryView` (4th tab, chrome hiding),
+`service/PlaybackService` (`resolveBlocking` wrapper).
+
+**Bug found by the screenshots:** the refusal capture showed the card on
+Amazing Grace while the dock still named the previous track — the share row's
+save methods read `service.getCurrentSong()` while the gate read the
+displayed song. Fixed with `displayedSong()` so the gate, the Song Card and
+the audio copy always act on the song the user is looking at.
+
+**Capture note:** the refusal shot needed Kids Mode off — Item 5's PD-only
+queue filters every NC/ND track out of the queue entirely, so a refusal
+literally cannot occur there (a nice confirmation of that gate working).
+
+**Verification (2026-12-25):** `mvn clean test` → **279 / 279 green, BUILD
+SUCCESS** (+18 new `ExportTests`: catalogue allow-set = **exactly** the 6
+PD/CC0/CC BY/CC BY-SA ids with the other 9 refused and all 15 classified;
+refusals quote the recorded licence; null/blank refused; PD/CC0/CC BY/CC
+BY-SA allowed; nc/nd refused regardless of `downloadPermitted`; copy
+byte-identical / refusal writes nothing / never clobbers / missing source
+fails honestly; Song Card decodes at 1080×1080 with the accent drawn, note
+text changes pixels, renders with no note and no song; M3U header + EXTINF +
+real locations; JSON round-trip through import; M3U import counts skips;
+garbage/empty/wrong-format files rejected with readable reasons); 4 images
+pixel-verified with PIL:
+
+| Shot | Pixel check |
+| --- | --- |
+| library-playlists `--page=library` + Playlists-tab click | ✅ active tab accent (242 cyan px), count line **"Playlists (2)"** (505 light px), selected row light bg (16 309 px), Play/Remove buttons (25 440 px), "Share (metadata only — never audio files)" label (514 px), Export/Import buttons (9 172 px); search box + chips hidden on this tab; seeded via the app's own `JsonMini`/`SongJson` (top-level array) |
+| player-share `--page=player --play-first` + scroll | ✅ track title (4 476 light px) with both share buttons in frame (Song Card 366 / Save audio 517 light px) — PD track → Save enabled, no refusal text |
+| player-share-licence-refused (Next → Amazing Grace, CC BY-NC-ND) | ✅ title (2 327 px), refusal reason visible in the status line (2 936 px: "The recorded licence ("Wycliffe Bible Translators — CC BY-NC-ND 4.0 via Internet Archive") does not allow redistribution (NC / ND)…"), Save button measurably dimmer than the enabled Song Card button (147 vs 222 light px → disabled) |
+| song-card.png (jshell render, `screenshots/`) | ✅ 1080×1080 PNG; band map: cyan header (313 px), title (1 451 bright px), mood chip cyan (632 px), note label + body (346 bright px), artist (922 grey px), licence + footer (1 448 px) |
+
+---
+
 ## STEP 9 — Item 9 record: class splits, logging, backup/restore, Credits, tooling (2026-12-25)
 
 **The plumbing item:** AURA gained real backup/restore, a generated Credits
@@ -432,7 +484,7 @@ pixel-verified with PIL:
 | 8 | ✅ this commit | Item 6 — `Song` language/occasion/duration + migration, filter chips, My Music import/DnD (+21 tests) |
 | 9 | ✅ this commit | Item 9 — class splits, logging, backup/restore, Credits page, Java screenshot tool, jpackage, GitHub Actions (+12 tests) |
 | 10 | README | rewrite last: pitch, feature table, who-is-it-for, screenshots, Mermaid, demo, real counts, mobile-readiness (Gluon path, not claimed) |
-| 11 | Item 7 | licence-gated download, Song Card PNG, playlist JSON/M3U (+ policy tests) |
+| 11 | ✅ this commit | Item 7 - licence-gated download, Song Card PNG, playlist JSON/M3U, Playlists tab (+18 tests) |
 | 12 | Item 8 | Draw Along 2.0: 6+ lessons, demo pen, thumbnails, ghost guide, difficulties |
 
 Extra (not a plan row): a local run on 2026-12-24 found Sketch Studio's

@@ -41,6 +41,10 @@ import java.util.Set;
  * drag-and-drop of the user's own files — the scan/probe runs off the FX
  * thread through {@link aura.service.MyMusicImport}) and the language /
  * occasion / artist filter chips (pure logic in {@link aura.service.LibraryChips}).
+ *
+ * <p>Item 7 adds the Playlists tab, whose whole implementation lives in
+ * {@link PlaylistsPanel} (create/rename/delete, add tracks, play, and
+ * JSON/M3U share through {@link aura.service.PlaylistIo}).
  */
 public final class LibraryView extends BorderPane {
 
@@ -84,6 +88,12 @@ public final class LibraryView extends BorderPane {
     private List<Song> allImports = List.of();
     private volatile boolean importing = false;
 
+    // Item 7 — Playlists tab: create/rename/delete, add tracks, JSON/M3U share.
+    private final Button playlistsTab = new Button("Playlists");
+    private PlaylistsPanel playlistsPanel;
+    /** Search + chips are library chrome; they hide on the Playlists tab. */
+    private boolean libraryChrome = true;
+
     public LibraryView(LibraryService libraryService,
                        RecentlyPlayedService historyService,
                        PlaybackService playbackService,
@@ -108,7 +118,8 @@ public final class LibraryView extends BorderPane {
         favouritesTab.setOnAction(e -> showFavourites());
         historyTab.setOnAction(e -> showHistory());
         myMusicTab.setOnAction(e -> showMyMusic());
-        HBox tabs = new HBox(10, favouritesTab, historyTab, myMusicTab);
+        playlistsTab.setOnAction(e -> showPlaylists());
+        HBox tabs = new HBox(10, favouritesTab, historyTab, myMusicTab, playlistsTab);
         tabs.setAlignment(Pos.CENTER_LEFT);
 
         searchField.setPromptText("Search your library (title, artist, mood, language)…");
@@ -136,6 +147,9 @@ public final class LibraryView extends BorderPane {
         configureFavouritesList();
         configureHistoryList();
         configureMyMusicList();
+        // Item 7 — Playlists tab panel (store-backed; "Add songs…" offers the
+        // live union of catalogue + favourites + history + My Music).
+        playlistsPanel = new PlaylistsPanel(playbackService, this::playlistCandidates);
 
         VBox.setVgrow(favouritesList, Priority.ALWAYS);
         VBox.setVgrow(historyList, Priority.ALWAYS);
@@ -310,9 +324,11 @@ public final class LibraryView extends BorderPane {
     }
 
     private void showFavourites() {
+        showLibraryChrome(true);
         favouritesBox.setVisible(true); favouritesBox.setManaged(true);
         historyBox.setVisible(false); historyBox.setManaged(false);
         myMusicBox.setVisible(false); myMusicBox.setManaged(false);
+        playlistsPanel.setVisible(false); playlistsPanel.setManaged(false);
         VBox center = (VBox) getCenter();
         center.getChildren().setAll(favouritesBox, emptyLabel, discoverButton);
         VBox.setVgrow(favouritesBox, Priority.ALWAYS);
@@ -321,9 +337,11 @@ public final class LibraryView extends BorderPane {
     }
 
     private void showHistory() {
+        showLibraryChrome(true);
         favouritesBox.setVisible(false); favouritesBox.setManaged(false);
         historyBox.setVisible(true); historyBox.setManaged(true);
         myMusicBox.setVisible(false); myMusicBox.setManaged(false);
+        playlistsPanel.setVisible(false); playlistsPanel.setManaged(false);
         VBox center = (VBox) getCenter();
         center.getChildren().setAll(historyBox, emptyLabel, discoverButton);
         VBox.setVgrow(historyBox, Priority.ALWAYS);
@@ -333,9 +351,11 @@ public final class LibraryView extends BorderPane {
 
     /** Item 6 — the My Music tab carries its own hint/import row; no discover button here. */
     private void showMyMusic() {
+        showLibraryChrome(true);
         favouritesBox.setVisible(false); favouritesBox.setManaged(false);
         historyBox.setVisible(false); historyBox.setManaged(false);
         myMusicBox.setVisible(true); myMusicBox.setManaged(true);
+        playlistsPanel.setVisible(false); playlistsPanel.setManaged(false);
         VBox center = (VBox) getCenter();
         center.getChildren().setAll(myMusicBox, emptyLabel, discoverButton);
         VBox.setVgrow(myMusicBox, Priority.ALWAYS);
@@ -343,10 +363,53 @@ public final class LibraryView extends BorderPane {
         refresh();
     }
 
+    /**
+     * Item 7 — the Playlists tab manages playlist files, so the library
+     * search box and filter chips hide here (they would filter nothing the
+     * user can see); they return with the other tabs.
+     */
+    private void showPlaylists() {
+        showLibraryChrome(false);
+        favouritesBox.setVisible(false); favouritesBox.setManaged(false);
+        historyBox.setVisible(false); historyBox.setManaged(false);
+        myMusicBox.setVisible(false); myMusicBox.setManaged(false);
+        playlistsPanel.setVisible(true); playlistsPanel.setManaged(true);
+        VBox center = (VBox) getCenter();
+        center.getChildren().setAll(playlistsPanel, emptyLabel, discoverButton);
+        VBox.setVgrow(playlistsPanel, Priority.ALWAYS);
+        styleTabs(3);
+        refresh();
+    }
+
+    /** Show/hide the search box + chips as one unit (see {@link #showPlaylists()}). */
+    private void showLibraryChrome(boolean on) {
+        libraryChrome = on;
+        searchField.setVisible(on);
+        searchField.setManaged(on);
+        if (on) rebuildChips();
+        else {
+            chipsFlow.setVisible(false);
+            chipsFlow.setManaged(false);
+        }
+    }
+
+    /** Everything "Add songs…" offers, deduped by id: catalogue ∪ favourites ∪ history ∪ My Music. */
+    private List<Song> playlistCandidates() {
+        java.util.LinkedHashMap<String, Song> byId = new java.util.LinkedHashMap<>();
+        for (Song s : aura.catalog.DemoCatalog.songs()) if (s != null) byId.putIfAbsent(s.getId(), s);
+        for (Song s : allFavourites) if (s != null) byId.putIfAbsent(s.getId(), s);
+        for (RecentlyPlayedService.Entry e : allHistory) {
+            if (e.getSong() != null) byId.putIfAbsent(e.getSong().getId(), e.getSong());
+        }
+        for (Song s : allImports) if (s != null) byId.putIfAbsent(s.getId(), s);
+        return new ArrayList<>(byId.values());
+    }
+
     public void refresh() {
         allFavourites = libraryService.getFavourites();
         allHistory = historyService.getEntries();
         allImports = myMusicService.getSongs();
+        if (playlistsPanel != null) playlistsPanel.refresh();
         rebuildChips(); // chip groups follow the live library
         applyFilter(); // re-filters AND updates the count/empty state below
         String warning = joinWarnings(joinWarnings(libraryService.getStorageWarning(), historyService.getStorageWarning()),
@@ -384,6 +447,13 @@ public final class LibraryView extends BorderPane {
                     : noMatches ? "No history entries match your search or chips." : "");
             emptyLabel.setVisible(empty || noMatches); emptyLabel.setManaged(empty || noMatches);
             discoverButton.setVisible(empty && discoverAction != null); discoverButton.setManaged(empty && discoverAction != null);
+        } else if (playlistsPanel != null && playlistsPanel.isVisible()) {
+            int playlists = playlistsPanel.count();
+            countLabel.setText("Playlists (" + playlists + ")");
+            boolean empty = playlists == 0;
+            emptyLabel.setText(empty ? "No playlists yet — create one, or import a .m3u / .aura-playlist.json file." : "");
+            emptyLabel.setVisible(empty); emptyLabel.setManaged(empty);
+            discoverButton.setVisible(false); discoverButton.setManaged(false);
         } else {
             // My Music: the placeholder inside the list carries the empty state.
             countLabel.setText("My Music (" + allImports.size()
@@ -483,6 +553,11 @@ public final class LibraryView extends BorderPane {
 
     /** Rebuild the Language / Occasion / Artist chip groups from the live library union. */
     private void rebuildChips() {
+        if (!libraryChrome) { // hidden on the Playlists tab (see showLibraryChrome)
+            chipsFlow.setVisible(false);
+            chipsFlow.setManaged(false);
+            return;
+        }
         List<Song> union = new ArrayList<>(allFavourites);
         for (RecentlyPlayedService.Entry e : allHistory) {
             if (e.getSong() != null) union.add(e.getSong());
@@ -709,11 +784,12 @@ public final class LibraryView extends BorderPane {
         File f = new File(path);
         return f.isFile() && f.length() > 0;
     }
-    /** Active tab styling for the three tabs: 0 = Favourites, 1 = History, 2 = My Music. */
+    /** Active tab styling: 0 = Favourites, 1 = History, 2 = My Music, 3 = Playlists. */
     private void styleTabs(int active) {
         favouritesTab.setStyle(active == 0 ? ACTIVE_TAB : INACTIVE_TAB);
         historyTab.setStyle(active == 1 ? ACTIVE_TAB : INACTIVE_TAB);
         myMusicTab.setStyle(active == 2 ? ACTIVE_TAB : INACTIVE_TAB);
+        playlistsTab.setStyle(active == 3 ? ACTIVE_TAB : INACTIVE_TAB);
     }
 
     private static final String ACTIVE_TAB = "-fx-font-weight: bold; -fx-underline: true;";

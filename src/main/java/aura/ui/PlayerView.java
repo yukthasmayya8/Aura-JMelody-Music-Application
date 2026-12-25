@@ -61,6 +61,10 @@ import aura.theme.ThemeService.Theme;
 import aura.theme.ThemeService.ThemeController;
 import aura.LibraryService;
 import aura.store.NotesStore;
+import aura.activity.SongCard;
+import aura.service.AudioExport;
+import aura.util.LicencePolicy;
+import javafx.stage.DirectoryChooser;
 
 /**
  * AURA player screen: track display, playback controls, and the
@@ -146,6 +150,12 @@ public class PlayerView extends StackPane {
 
     // Phase 4: Song Fingerprint — renders a poster from the recorded spectrum.
     private final Button fingerprintButton = new Button("✦ Fingerprint Poster");
+
+    // Item 7 — share row: Song Card PNG + licence-gated "Save audio file…".
+    private final Button songCardButton = new Button("▣ Song Card");
+    private final Button saveAudioButton = new Button("⤓ Save audio file…");
+    private final Label shareStatus = new Label();
+    private final Tooltip saveAudioTip = new Tooltip();
     private final Label posterStatus = new Label("");
     private java.util.function.Function<Song, String> posterAction;
     private final Button notesButton = new Button("♪ Notes");
@@ -361,6 +371,20 @@ public class PlayerView extends StackPane {
         HBox fingerprintRow = new HBox(10, fingerprintButton, posterStatus);
         fingerprintRow.setAlignment(Pos.CENTER);
 
+        // ---- Item 7 — Share: Song Card PNG + licence-gated audio copy ----
+        styleSecondaryButton(songCardButton);
+        songCardButton.setOnAction(e -> saveSongCard());
+        styleSecondaryButton(saveAudioButton);
+        saveAudioButton.setOnAction(e -> saveAudioFile());
+        saveAudioButton.setTooltip(saveAudioTip);
+        saveAudioButton.setDisable(true); // until a track is shown (updateShareGate)
+        saveAudioTip.setText("Choose a track first.");
+        shareStatus.setFont(Font.font("Segoe UI", 12));
+        shareStatus.setTextFill(Color.web("#94a3b8"));
+        shareStatus.setWrapText(true);
+        HBox shareRow = new HBox(10, songCardButton, saveAudioButton, shareStatus);
+        shareRow.setAlignment(Pos.CENTER);
+
         messageLabel.setFont(Font.font("Segoe UI", FontWeight.SEMI_BOLD, 13));
         messageLabel.setTextFill(Color.web("#fca5a5"));
         messageLabel.setWrapText(true);
@@ -388,7 +412,7 @@ public class PlayerView extends StackPane {
 
         VBox card = new VBox(9, artworkStack, titleLabel, artistLabel, albumLabel,
                 statusRow, themeCaption, journeyLabel, visualizerBox, progressRow, controlsRow,
-                volumeRow, modesRow, fingerprintRow, messageLabel, hint);
+                volumeRow, modesRow, fingerprintRow, shareRow, messageLabel, hint);
         playerCard = card;
         card.setAlignment(Pos.CENTER);
         card.setMaxWidth(660);
@@ -714,6 +738,7 @@ public class PlayerView extends StackPane {
 
     private void updateTrackDisplay(Song song) {
         loadNoteFor(song);
+        updateShareGate(song);
         if (song == null) {
             titleLabel.setText("No track selected");
             artistLabel.setText("Select a track below, then press Play");
@@ -955,6 +980,96 @@ public class PlayerView extends StackPane {
     // ------------------------------------------------------- Song Fingerprint
 
     /** Render the poster for the current track through the app-provided action. */
+    // --------------------------------------------------- Item 7 — share row
+
+    /**
+     * The song the share row acts on: the one on screen (the dock's playback
+     * target can lag behind while the next track is still preparing, and the
+     * gate, the Song Card and the audio copy must all agree on one song).
+     */
+    private Song displayedSong() {
+        Song shown = displaySong.get();
+        return shown != null ? shown : service.getCurrentSong();
+    }
+
+    /**
+     * Gate "Save audio file…" from the licence alone: the tooltip carries
+     * the refusal reason (spec: disabled + tooltip), and the status line
+     * repeats it so the reason is visible without hovering.
+     */
+    private void updateShareGate(Song song) {
+        if (song == null) {
+            saveAudioButton.setDisable(true);
+            saveAudioTip.setText("Choose a track first.");
+            shareStatus.setText("");
+            return;
+        }
+        LicencePolicy.Decision decision = LicencePolicy.forSong(song);
+        saveAudioButton.setDisable(!decision.allowed());
+        saveAudioTip.setText(decision.allowed()
+                ? "Copy this track's audio file to a folder you choose."
+                : decision.reason());
+        shareStatus.setText(decision.allowed() ? "" : decision.reason());
+    }
+
+    /** Song Card PNG: title, artist, mood, the user's note and the licence. */
+    private void saveSongCard() {
+        Song song = displayedSong();
+        if (song == null) { shareStatus.setText("Choose a track first."); return; }
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Save Song Card as PNG");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("PNG image (*.png)", "*.png"));
+        chooser.setInitialFileName(songCardFileName(song));
+        File target = chooser.showSaveDialog(getScene() == null ? null : getScene().getWindow());
+        if (target == null) return;
+        String note = notesStore == null ? null : notesStore.get(song.getId());
+        shareStatus.setText("Rendering Song Card…");
+        new Thread(() -> {
+            String message;
+            try {
+                SongCard.save(song, note, target.toPath());
+                message = "Song Card saved to " + target.getName();
+            } catch (Exception ex) {
+                message = "Could not save the Song Card: " + ex.getMessage();
+            }
+            String msg = message;
+            Platform.runLater(() -> shareStatus.setText(msg));
+        }, "aura-songcard").start();
+    }
+
+    /** Licence-gated copy of the audio file to a folder the user picks. */
+    private void saveAudioFile() {
+        Song song = displayedSong();
+        if (song == null) { shareStatus.setText("Choose a track first."); return; }
+        LicencePolicy.Decision decision = LicencePolicy.forSong(song);
+        if (!decision.allowed()) { shareStatus.setText(decision.reason()); return; }
+        DirectoryChooser chooser = new DirectoryChooser();
+        chooser.setTitle("Choose a folder for the audio file");
+        File dir = chooser.showDialog(getScene() == null ? null : getScene().getWindow());
+        if (dir == null) return;
+        shareStatus.setText("Preparing the audio file…");
+        new Thread(() -> {
+            String message;
+            try {
+                // resolve() may fetch into the local cache first — already
+                // permitted above; AudioExport re-checks the licence anyway.
+                File source = service.resolveBlocking(song);
+                Path written = AudioExport.copyOut(song, source.toPath(), dir.toPath());
+                message = "Saved " + written.getFileName() + " to " + dir.getName();
+            } catch (IOException ex) {
+                message = "Could not save: " + ex.getMessage();
+            }
+            String msg = message;
+            Platform.runLater(() -> shareStatus.setText(msg));
+        }, "aura-audioexport").start();
+    }
+
+    private static String songCardFileName(Song song) {
+        String title = song.getTitle() == null ? "track" : song.getTitle();
+        String safe = title.replaceAll("[\\\\/:*?\"<>|]", "_").strip();
+        return (safe.isEmpty() ? "track" : safe) + "-song-card.png";
+    }
+
     private void makeFingerprint() {
         Song song = service.getCurrentSong();
         if (song == null) {
