@@ -5,9 +5,9 @@ import aura.model.Song.CacheStatus;
 import java.util.List;
 
 /**
- * Devotional Carnatic and Dasara Pada catalogue.
- * Uses publicly available Internet Archive audio with direct MP3 links.
- * No bundled audio, no database.
+ * Devotional Carnatic / Dasara Pada catalogue.
+ * Official singer recordings only (no live performances).
+ * Openly listed Internet Archive MP3s, cached locally on first playback.
  */
 public final class DemoCatalog {
 
@@ -34,17 +34,16 @@ public final class DemoCatalog {
     }
 
     private static String encode(String s) {
-        // encode spaces and a few safe chars; Archive serves these fine
-        return s.replace(" ", "%20").replace("#", "%23");
+        return s.replace(" ", "%20").replace("#", "%23").replace("+", "%2B");
     }
 
     public static List<Song> songs() {
         final String licBombay = "Bombay Sisters ? Krithis of Jagannathadasa (Sangeetha) ? Public Domain Mark 1.0 via Internet Archive";
-        final String licIA = "Internet Archive audio (public listing) ? verify licence on source page";
-        final String albumHaridasa = "Haridasa Krithis ? Devotional Carnatic";
-        final String albumDasara = "Dasara Padas / Krithis";
+        final String licPuttur = "Puttur Narasimha Nayak ? Satyavantara Sangha ? CC BY-NC-ND 4.0 via Internet Archive";
+        final String albumHaridasa = "Haridasa Krithis ? Bombay Sisters";
+        final String albumPuttur = "Satyavantara Sangha ? Puttur Narasimha Nayak";
         return List.of(
-                // Haridasa krithis (verified PD, real filenames)
+                // Official album: Bombay Sisters (studio/album recording)
                 track("dp-01", "Sri Ramana (Satpadi)", "Bombay Sisters", albumHaridasa, "Carnatic Devotional", "Navaroj", "Kannada",
                         "bs-krithis-of-jagannathadasa", "01 Sri Ramana - Satpadi - Navaroj.mp3", licBombay),
                 track("dp-02", "Nodide Venkata Ninna", "Bombay Sisters", albumHaridasa, "Carnatic Devotional", "Navaroj", "Kannada",
@@ -82,17 +81,27 @@ public final class DemoCatalog {
                 track("dp-18", "Jaya Jayatu (Satpadi)", "Bombay Sisters", albumHaridasa, "Carnatic Devotional", "Sowrashtram", "Kannada",
                         "bs-krithis-of-jagannathadasa", "18 Jaya Jayatu - Satpadi - Sowrashtram.mp3", licBombay),
 
-                // Dasara pada / kruti items found on Internet Archive
-                track("dp-19", "Rama Mantrava Japiso (Purandara Dasara Kruti)", "Traditional", albumDasara, "Dasara Pada", "Devotional", "Kannada",
-                        "sri-raghavendra-saptaaha-2021", "Sri Raghavendra Saptaaha  2021.mp3", licIA),
-                track("dp-20", "Ninna Olumeyinda (Vijaya Dasara Kruti)", "Traditional", albumDasara, "Dasara Pada", "Devotional", "Kannada",
-                        "NinnaOlumeyindaVijayaDasaraKrutiSongWithExplanation", "Ninna olumeyinda - vijaya dasara kruti - song with explanation.mp3", licIA),
-                track("dp-21", "Phalavidu Baldudake (Part 1)", "Traditional", albumDasara, "Dasara Pada", "Devotional", "Kannada",
-                        "PhalaviduBaldudake", "Phalavidu baldudake - 1.mp3", licIA),
-                track("dp-22", "Phalavidu Baldudake (Part 2)", "Traditional", albumDasara, "Dasara Pada", "Devotional", "Kannada",
-                        "PhalaviduBaldudake", "Phalavidu_baldudake_-_2.mp3", licIA),
-                track("dp-23", "Phalavidu Baldudake (Part 3)", "Traditional", albumDasara, "Dasara Pada", "Devotional", "Kannada",
-                        "PhalaviduBaldudake", "Phalavidu_baldudake_-_3.mp3", licIA)
+                // Official album: Puttur Narasimha Nayak (studio/album recording)
+                track("pn-01", "Nambu Narayana", "Puttur Narasimha Nayak", albumPuttur, "Dasara Pada", "Devotional", "Kannada",
+                        "satyavantara-sangha", "001 Nambu Narayana.mp3", licPuttur),
+                track("pn-02", "Keshavanolumeyu Aaguvatanaka", "Puttur Narasimha Nayak", albumPuttur, "Dasara Pada", "Devotional", "Kannada",
+                        "satyavantara-sangha", "002 Keshavanolumeyu Aaguvatanaka.mp3", licPuttur),
+                track("pn-03", "Enendu Kondaadi", "Puttur Narasimha Nayak", albumPuttur, "Dasara Pada", "Devotional", "Kannada",
+                        "satyavantara-sangha", "003 Enendu Kondaadi.mp3", licPuttur),
+                track("pn-04", "Badukidenu Badukidenu", "Puttur Narasimha Nayak", albumPuttur, "Dasara Pada", "Devotional", "Kannada",
+                        "satyavantara-sangha", "004  Badukidenu Badukidenu.mp3", licPuttur),
+                track("pn-05", "Satyavantara Sangaviralu", "Puttur Narasimha Nayak", albumPuttur, "Dasara Pada", "Devotional", "Kannada",
+                        "satyavantara-sangha", "005 Satyavantara Sangaviralu.mp3", licPuttur),
+                track("pn-06", "Enoo Illada Eradu Dinada Samsaara", "Puttur Narasimha Nayak", albumPuttur, "Dasara Pada", "Devotional", "Kannada",
+                        "satyavantara-sangha", "006 Enoo Illada Eradu Dinada Samsaara.mp3", licPuttur),
+                track("pn-07", "Devi Nammadyavaru Bandaru", "Puttur Narasimha Nayak", albumPuttur, "Dasara Pada", "Devotional", "Kannada",
+                        "satyavantara-sangha", "007 Devi Nammadyavaru Bandaru.mp3", licPuttur),
+                track("pn-08", "Honnutaa Gubbi", "Puttur Narasimha Nayak", albumPuttur, "Dasara Pada", "Devotional", "Kannada",
+                        "satyavantara-sangha", "008 Honnutaa Gubbi.mp3", licPuttur),
+                track("pn-09", "Amruthabekaadare Ninnanghri / Baa Baa Bhakutara", "Puttur Narasimha Nayak", albumPuttur, "Dasara Pada", "Devotional", "Kannada",
+                        "satyavantara-sangha", "009 Amruthabekaadare Ninnanghri+Baa Baa Bhakutara Hrudaya Mandira.mp3", licPuttur),
+                track("pn-10", "Baare Lakumi / Dayamaade", "Puttur Narasimha Nayak", albumPuttur, "Dasara Pada", "Devotional", "Kannada",
+                        "satyavantara-sangha", "010 Baare Lakumi+Dayamaade.mp3", licPuttur)
         );
     }
 }
