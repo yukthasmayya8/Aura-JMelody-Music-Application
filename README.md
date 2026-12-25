@@ -16,9 +16,21 @@ It provides a clean, neon-purple music-player UI with real playback and a curate
 
 ## Screenshots (current)
 
-| Home | Player | Library |
-|---|---|---|
-| ![Home](screenshots/home.png) | ![Player](screenshots/player.png) | ![Library](screenshots/library.png) |
+| Home | Player |
+|---|---|
+| ![Home](screenshots/home.png) | ![Player](screenshots/player.png) |
+
+| Library | Relax |
+|---|---|
+| ![Library](screenshots/library.png) | ![Relax](screenshots/relax.png) |
+
+| Create | Companion |
+|---|---|
+| ![Create](screenshots/create.png) | ![Companion](screenshots/companion.png) |
+
+| Insights | Settings |
+|---|---|
+| ![Insights](screenshots/insights.png) | ![Settings](screenshots/settings.png) |
 
 ## Tech stack
 
