@@ -115,8 +115,8 @@ public final class SettingsView extends VBox {
         Label head = sectionTitle("Appearance · theme");
         Label sub = hint("Auto lets the theme follow what is playing; picking a swatch pins it.");
         FlowPane row = new FlowPane(10, 10);
-        for (String key : new String[]{"auto", "default", "calm", "classical",
-                "focus", "happy", "energetic", "pop"}) {
+        for (String key : new String[]{"auto", "default", "light", "sunset", "ocean", "rose", "forest",
+                "calm", "classical", "focus", "happy", "energetic", "pop"}) {
             Button b = swatchButton(key);
             themeButtons.put(key, b);
             row.getChildren().add(b);

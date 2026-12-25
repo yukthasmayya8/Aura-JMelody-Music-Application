@@ -137,8 +137,18 @@ class DefaultThemeService implements ThemeService {
                 Color.web("#2e1065"), Color.web("#6d28d9"), Color.web("#c026d3"), Color.web("#e879f9"), ""));
         put(new Theme("pop", "Pop",
                 Color.web("#1a1035"), Color.web("#6d28d9"), Color.web("#8b5cf6"), Color.web("#c4b5fd"), ""));
-        put(new Theme("default", "Default",
+        put(new Theme("default", "Midnight Purple",
                 Color.web("#0b0816"), Color.web("#1a1035"), Color.web("#2a1a52"), Color.web("#a78bfa"), ""));
+        put(new Theme("light", "Lavender",
+                Color.web("#2d2450"), Color.web("#4b3f78"), Color.web("#8b7cc8"), Color.web("#ede9fe"), ""));
+        put(new Theme("sunset", "Warm Sunset",
+                Color.web("#2a1020"), Color.web("#7c2d3e"), Color.web("#f59e6c"), Color.web("#ffd6a5"), ""));
+        put(new Theme("ocean", "Ocean Blue",
+                Color.web("#051a2d"), Color.web("#0b4f7a"), Color.web("#38bdf8"), Color.web("#bae6fd"), ""));
+        put(new Theme("rose", "Rose",
+                Color.web("#2a1022"), Color.web("#7a2e5a"), Color.web("#f472b6"), Color.web("#fbcfe8"), ""));
+        put(new Theme("forest", "Forest Calm",
+                Color.web("#081a14"), Color.web("#14532d"), Color.web("#34d399"), Color.web("#bbf7d0"), ""));
         // Aliases point at the same Theme objects (identical colours).
         byKey.put("chill", byKey.get("calm"));
         byKey.put("study", byKey.get("focus"));

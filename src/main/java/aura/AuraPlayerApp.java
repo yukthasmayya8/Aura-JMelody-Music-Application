@@ -695,6 +695,19 @@ public class AuraPlayerApp extends Application {
         javafx.scene.layout.StackPane appRoot =
                 new javafx.scene.layout.StackPane(root, relaxOverlay, visualMode);
 
+        // Apply theme colors to the app background (mood-based / pinned theme).
+        Runnable applyThemeBackground = () -> {
+            ThemeService.Theme t = themeController.getCurrentTheme();
+            if (t == null) t = themes.defaultTheme();
+            String top = toWeb(t.getTopColor());
+            String mid = toWeb(t.getMidColor());
+            String bot = toWeb(t.getBottomColor());
+            root.setStyle("-fx-background-color: linear-gradient(to bottom, " + top + ", " + mid + ", " + bot + ");");
+            appRoot.setStyle("-fx-background-color: " + top + ";");
+        };
+        themeController.currentThemeProperty().addListener((obs, o, n) -> applyThemeBackground.run());
+        applyThemeBackground.run();
+
         Scene scene = new Scene(appRoot, 1180, 760);
         appRoot.setStyle("-fx-background-color: #0b0816;");
         // --relaxmode: the scene exists now, so the overlay can register its
@@ -953,6 +966,10 @@ public class AuraPlayerApp extends Application {
         if (playerView != null) playerView.dispose();
         if (listeningStats != null) listeningStats.save(); // My Listening persists on exit
         if (moodGarden != null) moodGarden.save(); // Mood Garden persists on exit
+    }
+
+    private static String toWeb(Color c) {
+        return String.format("#%02x%02x%02x", Math.round(c.getRed()*255), Math.round(c.getGreen()*255), Math.round(c.getBlue()*255));
     }
 
     public static void main(String[] args) {
