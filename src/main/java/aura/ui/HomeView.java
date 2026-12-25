@@ -165,7 +165,7 @@ public class HomeView extends VBox {
         }
         if (stretchCards.getChildren().isEmpty()) {
             Label none = new Label("No songs to stretch across yet.");
-            none.setTextFill(Color.web("#94a3b8"));
+            none.setTextFill(Color.web("#b8a9d8"));
             stretchCards.getChildren().add(none);
         }
     }
@@ -179,7 +179,7 @@ public class HomeView extends VBox {
         title.setMaxWidth(210);
         Label artist = new Label(song.getArtist() == null ? "Unknown artist" : song.getArtist());
         artist.setFont(Font.font("Segoe UI", 12));
-        artist.setTextFill(Color.web("#cbd5e1"));
+        artist.setTextFill(Color.web("#d8d1ea"));
         Label reason = new Label(rec.reason());
         reason.setFont(Font.font("Segoe UI", 11.5));
         reason.setTextFill(Color.web("#a5b4fc"));
@@ -190,8 +190,8 @@ public class HomeView extends VBox {
         VBox card = new VBox(5, title, artist, reason, play);
         card.setPrefWidth(232);
         card.setPadding(new Insets(14));
-        card.setStyle("-fx-background-color: rgba(34,211,238,0.08); -fx-background-radius: 18;"
-                + "-fx-border-color: rgba(34,211,238,0.35); -fx-border-radius: 18; -fx-border-width: 1;");
+        card.setStyle("-fx-background-color: rgba(167,139,250,0.10); -fx-background-radius: 18;"
+                + "-fx-border-color: rgba(167,139,250,0.35); -fx-border-radius: 18; -fx-border-width: 1;");
         return card;
     }
 
@@ -201,7 +201,7 @@ public class HomeView extends VBox {
         welcome.setTextFill(Color.WHITE);
         Label sub = new Label("Real vocal songs from the open library — press Play and watch the whole screen move with the mood.");
         sub.setFont(Font.font("Segoe UI", 14));
-        sub.setTextFill(Color.web("#cbd5e1"));
+        sub.setTextFill(Color.web("#d8d1ea"));
         sub.setWrapText(true);
         sub.setMaxWidth(720);
 
@@ -222,7 +222,7 @@ public class HomeView extends VBox {
                 + "timer with an honest reason, and the minutes it counts are the minutes you "
                 + "actually spend.");
         checkInHint.setFont(Font.font("Segoe UI", 12));
-        checkInHint.setTextFill(Color.web("#94a3b8"));
+        checkInHint.setTextFill(Color.web("#b8a9d8"));
         checkInHint.setWrapText(true);
         checkInHint.setMaxWidth(760);
         moodChips = new FlowPane(8, 8);
@@ -282,7 +282,7 @@ public class HomeView extends VBox {
         Label surprise = new Label("Surprise");
         for (Label l : new Label[]{familiar, surprise}) {
             l.setFont(Font.font("Segoe UI", FontWeight.BOLD, 12));
-            l.setTextFill(Color.web("#94a3b8"));
+            l.setTextFill(Color.web("#b8a9d8"));
         }
         stretchSlider = new Slider(0, 1, 0.35);
         stretchSlider.setPrefWidth(320);
@@ -293,7 +293,7 @@ public class HomeView extends VBox {
         Label stretchHint = new Label("Slide towards Surprise to hear the moods and genres you barely play — "
                 + "every pick carries its honest reason from your own history.");
         stretchHint.setFont(Font.font("Segoe UI", 12));
-        stretchHint.setTextFill(Color.web("#94a3b8"));
+        stretchHint.setTextFill(Color.web("#b8a9d8"));
         stretchHint.setWrapText(true);
         stretchHint.setMaxWidth(760);
         stretchCards = new FlowPane(12, 12);
@@ -367,7 +367,7 @@ public class HomeView extends VBox {
         if (selectedMood == null) {
             Label empty = new Label("Pick a mood above to see its session presets.");
             empty.setFont(Font.font("Segoe UI", 13));
-            empty.setTextFill(Color.web("#94a3b8"));
+            empty.setTextFill(Color.web("#b8a9d8"));
             presetFlow.getChildren().add(empty);
             return;
         }
@@ -454,7 +454,7 @@ public class HomeView extends VBox {
             String text = filter.isBlank() && emptyHint != null ? emptyHint
                     : "No songs match. Try another search or mood.";
             Label none = new Label(text);
-            none.setTextFill(Color.web("#94a3b8"));
+            none.setTextFill(Color.web("#b8a9d8"));
             none.setWrapText(true);
             cards.getChildren().add(none);
         }
@@ -472,12 +472,12 @@ public class HomeView extends VBox {
         Label artist = new Label((song.getArtist() == null ? "Unknown artist" : song.getArtist())
                 + (song.getGenre() == null || song.getGenre().isBlank() ? "" : " · " + song.getGenre()));
         artist.setFont(Font.font("Segoe UI", 12));
-        artist.setTextFill(Color.web("#cbd5e1"));
+        artist.setTextFill(Color.web("#d8d1ea"));
         artist.setWrapText(true);
         artist.setMaxWidth(210);
         Label mood = new Label(String.join(" · ", song.getMoods()));
         mood.setFont(Font.font("Segoe UI", 11));
-        mood.setTextFill(Color.web("#94a3b8"));
+        mood.setTextFill(Color.web("#b8a9d8"));
 
         Button play = navButton("▶ Play", true);
         play.setOnAction(e -> playSong(song));
