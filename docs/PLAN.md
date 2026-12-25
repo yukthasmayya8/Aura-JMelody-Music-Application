@@ -516,7 +516,7 @@ pixel-verified with PIL:
 | 7 | ✅ `f6b8b1b` | Item 4 — 6 ambient Canvas scenes, fullscreen Visual Mode, reduce-motion (+ tests) |
 | 8 | ✅ this commit | Item 6 — `Song` language/occasion/duration + migration, filter chips, My Music import/DnD (+21 tests) |
 | 9 | ✅ this commit | Item 9 — class splits, logging, backup/restore, Credits page, Java screenshot tool, jpackage, GitHub Actions (+12 tests) |
-| 10 | README | rewrite last: pitch, feature table, who-is-it-for, screenshots, Mermaid, demo, real counts, mobile-readiness (Gluon path, not claimed) |
+| 10 | ✅ this commit | README — final rewrite: pitch, who-is-it-for, 8-page feature table, 15 real screenshots, Mermaid architecture, 2-min demo, real 286-test count, licences + export policy, contributors from `git shortlog -sne`, Gluon mobile path documented (not claimed) |
 | 11 | ✅ this commit | Item 7 - licence-gated download, Song Card PNG, playlist JSON/M3U, Playlists tab (+18 tests) |
 | 12 | ✅ this commit | Item 8 — Draw Along 2.0: 6 lessons, demo pen, thumbnails, ghost guide, difficulties (+7 tests) |
 
